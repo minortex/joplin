@@ -33,6 +33,8 @@
     "crowdinUpload": "crowdin upload",
     "dependencyTree": "madge",
     "generateTypes": "node packages/tools/generate-database-types",
+    "harmony:smoke": "yarn workspace @joplin/app-mobile harmony:smoke",
+    "harmony:verify": "yarn workspace @joplin/app-mobile harmony:verify",
     "linkChecker": "linkchecker https://joplinapp.org/ && linkchecker --check-extern https://joplinapp.org/api/references/plugin_api/classes/joplin.html",
     "linter-ci": "eslint --quiet",
     "linter-interactive": "eslint-interactive --fix --quiet",

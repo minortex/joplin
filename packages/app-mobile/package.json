@@ -21,6 +21,8 @@
     "test-ui-ios": "gulp uiTests",
     "watchInjectedJs": "gulp watchInjectedJs",
     "doctor:harmony": "expo-harmony doctor",
+    "harmony:verify": "node scripts/harmony-verify.js",
+    "harmony:smoke": "node scripts/harmony-smoke.js",
     "prebuild:harmony": "expo-harmony prebuild",
     "check:harmony": "expo-harmony prebuild . --check",
     "start:harmony": "expo-harmony start",
@@ -37,6 +39,7 @@
     "@expo-harmony/expo-build-properties": "57.0.22-harmony.1",
     "@expo-harmony/expo-camera": "57.0.6-harmony.1",
     "@expo-harmony/expo-constants": "57.0.22-harmony.1",
+    "@expo-harmony/expo-document-picker": "57.0.3-harmony.1",
     "@expo-harmony/expo-image-manipulator": "57.0.21-harmony.1",
     "@expo-harmony/expo-local-authentication": "57.0.3-harmony.1",
     "@expo-harmony/expo-modules-autolinking": "57.0.16-harmony.1",
@@ -59,9 +62,12 @@
     "@react-native-community/netinfo": "12.0.1",
     "@react-native-community/push-notification-ios": "1.12.0",
     "@react-native-documents/picker": "12.0.2",
+    "@react-native-oh-tpl/react-native-permissions": "4.1.2-0.1.7",
     "@react-native-oh/react-native-harmony": "patch:@react-native-oh/react-native-harmony@npm%3A0.86.1#~/.yarn/patches/@react-native-oh-react-native-harmony-npm-0.86.1-d63fa7992a.patch",
     "@react-native-oh/react-native-harmony-cli": "0.86.1",
     "@react-native-ohos/clipboard": "1.17.0",
+    "@react-native-ohos/geolocation": "3.5.0",
+    "@react-native-ohos/netinfo": "12.0.0",
     "@react-native-ohos/react-native-device-info": "14.0.7",
     "@react-native-ohos/react-native-fs": "2.20.2-beta.2",
     "@react-native-ohos/react-native-localize": "3.6.3",
@@ -86,6 +92,7 @@
     "expo": "patch:expo@npm%3A57.0.31#~/.yarn/patches/expo-npm-57.0.23-a2b19bd138.patch",
     "expo-audio": "57.0.5",
     "expo-camera": "57.0.6",
+    "expo-document-picker": "57.0.3",
     "expo-image-manipulator": "57.0.21",
     "expo-local-authentication": "57.0.3",
     "expo-modules-core": "57.0.24",
@@ -111,6 +118,7 @@
     "react-native-modal-datetime-picker": "18.0.0",
     "react-native-nitro-modules": "0.37.1",
     "react-native-paper": "5.15.3",
+    "react-native-permissions": "4.1.2",
     "react-native-popup-menu": "0.17.0",
     "react-native-quick-actions": "patch:react-native-quick-actions@npm%3A0.3.13#~/.yarn/patches/react-native-quick-actions-npm-0.3.13-eb0753e0b7.patch",
     "react-native-quick-base64": "3.0.1",
@@ -231,6 +239,31 @@
             "etsPackageClassName": "ClipboardPackage",
             "cppPackageClassName": "ClipboardPackage",
             "cmakeLibraryTargetName": "rnoh_clipboard"
+          },
+          "@react-native-ohos/geolocation": {
+            "version": "3.5.0",
+            "mainHarPath": "harmony",
+            "ohPackageName": "@react-native-ohos/geolocation",
+            "etsPackageClassName": "GeoLocationPackage",
+            "cppPackageClassName": "GeoLocationPackage",
+            "cmakeLibraryTargetName": "rnoh_geolocation"
+          },
+          "@react-native-ohos/netinfo": {
+            "version": "12.0.0",
+            "mainHarPath": "harmony",
+            "ohPackageName": "@react-native-ohos/netinfo",
+            "etsPackageClassName": "NetInfoPackage",
+            "cppPackageClassName": "RNCNetInfoPackage",
+            "cmakeLibraryTargetName": "rnoh_netinfo"
+          },
+          "@react-native-oh-tpl/react-native-permissions": {
+            "version": "4.1.2-0.1.7",
+            "mainHarPath": "harmony",
+            "ohPackageName": "@react-native-oh-tpl/react-native-permissions",
+            "etsPackageClassName": "PermissionsPackage",
+            "etsPackageImport": "named",
+            "cppPackageClassName": "PermissionsPackage",
+            "cmakeLibraryTargetName": "rnoh_permissions"
           }
         }
       }

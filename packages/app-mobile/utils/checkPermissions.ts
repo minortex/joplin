@@ -1,6 +1,7 @@
 import Logger from '@joplin/utils/Logger';
 
-import { Platform, PermissionsAndroid, Permission, TurboModuleRegistry } from 'react-native';
+import { Platform, PermissionsAndroid, Permission } from 'react-native';
+import { checkMultiple, requestMultiple, RESULTS } from 'react-native-permissions';
 import { isHarmony } from './platform';
 const logger = Logger.create('checkPermissions');
 
@@ -11,24 +12,27 @@ export const GRANTED = 'granted';
 export const DENIED = 'denied';
 export const NEVER_ASK_AGAIN = 'never_ask_again';
 
-interface JoplinPermissionsModule {
-	check(permission: string): Promise<boolean>;
-	request(permission: string): Promise<string>;
-	requestMultiple(permissions: string[]): Promise<Record<string, string>>;
-}
+// The HarmonyOS port adds these to react-native-permissions, but TypeScript
+// resolves the upstream package's types, which don't declare them.
+type HarmonyPermission = 'ohos.permission.LOCATION' | 'ohos.permission.APPROXIMATELY_LOCATION';
+type HarmonyStatusMap = Record<HarmonyPermission, string>;
 
-const harmonyPermissions = () => TurboModuleRegistry.get('JoplinPermissions') as unknown as JoplinPermissionsModule | null;
+const HARMONY_LOCATION: HarmonyPermission = 'ohos.permission.LOCATION';
+const HARMONY_APPROXIMATELY_LOCATION: HarmonyPermission = 'ohos.permission.APPROXIMATELY_LOCATION';
+
+const checkHarmonyPermissions = checkMultiple as unknown as (permissions: HarmonyPermission[])=> Promise<HarmonyStatusMap>;
+const requestHarmonyPermissions = requestMultiple as unknown as (permissions: HarmonyPermission[])=> Promise<HarmonyStatusMap>;
 
 // Maps the Android permission a call site happens to name to the HarmonyOS
 // permission(s) that actually grant it. HarmonyOS split location into a coarse
 // (APPROXIMATELY_LOCATION) and a precise (LOCATION) permission, and requesting
 // the precise one requires the coarse one to be granted as well.
-const harmonyPermissionMap: Record<string, string[]> = {
-	'android.permission.ACCESS_FINE_LOCATION': ['ohos.permission.APPROXIMATELY_LOCATION', 'ohos.permission.LOCATION'],
-	'android.permission.ACCESS_COARSE_LOCATION': ['ohos.permission.APPROXIMATELY_LOCATION'],
+const harmonyPermissionMap: Record<string, HarmonyPermission[]> = {
+	'android.permission.ACCESS_FINE_LOCATION': [HARMONY_APPROXIMATELY_LOCATION, HARMONY_LOCATION],
+	'android.permission.ACCESS_COARSE_LOCATION': [HARMONY_APPROXIMATELY_LOCATION],
 };
 
-const toHarmonyPermissions = (permission: Permission): string[] => harmonyPermissionMap[permission] ?? [permission];
+const toHarmonyPermissions = (permission: Permission): HarmonyPermission[] => harmonyPermissionMap[permission] ?? [permission as unknown as HarmonyPermission];
 
 type Rationale = {
 	title: string;
@@ -45,31 +49,28 @@ interface Options {
 
 export default async (permissions: Permission, { rationale, onRequestConfirmation }: Options = {}) => {
 	if (isHarmony()) {
-		const module = harmonyPermissions();
-		if (!module) throw new Error('JoplinPermissions TurboModule is not available');
-
 		const harmonyNames = toHarmonyPermissions(permissions);
-		const checks = await Promise.all(harmonyNames.map(name => module.check(name)));
-		const granted = checks.every(value => value);
+		const checks = await checkHarmonyPermissions(harmonyNames);
+		const granted = harmonyNames.every(name => checks[name] === RESULTS.GRANTED);
 		logger.info('Checked HarmonyOS permissions:', harmonyNames, granted);
 		if (granted) {
 			return GRANTED;
-		} else {
-			if (onRequestConfirmation && !await onRequestConfirmation()) {
-				return NEVER_ASK_AGAIN;
-			}
-
-			const results = await module.requestMultiple(harmonyNames);
-			logger.info('Requested HarmonyOS permissions:', results);
-			const values = harmonyNames.map(name => results[name]);
-			if (values.every(value => value === GRANTED)) {
-				return GRANTED;
-			}
-			if (values.some(value => value === NEVER_ASK_AGAIN)) {
-				return NEVER_ASK_AGAIN;
-			}
-			return DENIED;
 		}
+
+		if (onRequestConfirmation && !await onRequestConfirmation()) {
+			return NEVER_ASK_AGAIN;
+		}
+
+		const results = await requestHarmonyPermissions(harmonyNames);
+		logger.info('Requested HarmonyOS permissions:', results);
+		const values = harmonyNames.map(name => results[name]);
+		if (values.every(value => value === RESULTS.GRANTED)) {
+			return GRANTED;
+		}
+		if (values.some(value => value === RESULTS.BLOCKED)) {
+			return NEVER_ASK_AGAIN;
+		}
+		return DENIED;
 	}
 
 	// On iOS, permissions are prompted for by the system, so here we assume it's granted.

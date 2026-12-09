@@ -7,6 +7,8 @@ mobile app (`packages/app-mobile`) on HarmonyOS NEXT using
 OpenHarmony).
 
 It lives on the `harmony-poc` branch. It does **not** modify `dev`.
+See [docs/harmony-compat.md](harmony-compat.md) for the version matrix, carried
+patches and the upgrade policy.
 
 ## Goal / acceptance criteria
 
@@ -125,27 +127,29 @@ Android/iOS/web are unaffected.
   `withCppPackageProvider`), and compiling the C++ sources through `withCMakeLists`.
   It fills the native-module gaps for stock JS packages that call
   `TurboModuleRegistry.getEnforcing(...)` with no HarmonyOS implementation:
-  `RNCNetInfo` (`@react-native-community/netinfo`), `RNCGeolocation`
-  (`@react-native-community/geolocation`), and `RNGetRandomValues`
-  (`react-native-get-random-values`). The same plugin also injects
-  `JoplinDocumentPicker`, a Joplin-owned TurboModule backed by
-  `@ohos.file.picker` (see `pickDocument.harmony.ts` below).
+  `RNGetRandomValues` (`react-native-get-random-values`). NetInfo, geolocation,
+  permissions and the document picker use their published ports instead (see
+  `docs/harmony-compat.md`).
 - `@react-native-ohos/clipboard` (`1.17.0`) replaces the `RNCClipboard`
   TurboModule for `@react-native-clipboard/clipboard`: expo-harmony aliases the
   JS entry and links the prebuilt HAR. An app-level autolinking override adds
   `mainHarPath` because the package metadata omits it.
-- `packages/app-mobile/harmony-plugins/withJoplinHarmonyPermissions.js` (new):
-  config plugin that injects the string resources referenced by the HarmonyOS
-  permission `reason` fields declared in `app.json` (`harmony.permissions`).
-  HarmonyOS requires every `user_grant` permission to carry a `reason` that
-  resolves to a `$string:` resource.
+- `packages/app-mobile/harmony-plugins/withJoplinHarmonyScaffold.js` (new):
+  config plugin that owns the generated-app changes expo-harmony does not
+  provide: permission `$string:` reasons (`withStrings`), the ArkWeb lazy engine
+  init in `EntryAbility.onCreate`, the `onBackPress()` override in
+  `pages/Index.ets`, the icon fonts (`rawfile/fonts` +
+  `fontResourceByFontFamily`), and removal of `signingConfig` from
+  `build-profile.json5` so `prebuild --check` is independent of local signing
+  material.
 - `packages/app-mobile/utils/pickDocument.harmony.ts` (new): Metro resolves this
   over `pickDocument.ts` on HarmonyOS. The default module uses
   `@react-native-documents/picker`, which has no RNOH support (`pick()` throws
   "Cannot read property 'allFiles' of undefined" and its TurboModule is never
-  registered). The replacement calls the `JoplinDocumentPicker` TurboModule,
-  which opens the system document picker and copies each selection into the app
-  cache directory so the JS filesystem layer can read it.
+  registered). The Harmony file calls `expo-document-picker`, whose ArkTS
+  implementation (`@expo-harmony/expo-document-picker`) wraps
+  `@ohos.file.picker`; `copyToCacheDirectory` returns a `file://` URI in the app
+  cache directory that the RNFS-based fs driver can read.
 - `packages/app-mobile/utils/shareFile.ts`: on HarmonyOS the shared file URL is
   built as an app file URI (`file://<bundleName>/<path>`) instead of a bare
   sandbox path (`file://<path>`). The system share sheet drops records whose
@@ -166,36 +170,11 @@ Android/iOS/web are unaffected.
   `SafeAreaProvider` never receives insets and renders `null`, blanking the whole
   UI. The sidecar entry registers `SafeAreaViewPackage` (ArkTS) plus the paired
   C++ package so autolinking picks the HAR up.
-- `packages/app-mobile/harmony-plugins/withJoplinHarmonyFonts.js` (new): config
-  plugin that copies the icon `.ttf` files used by Joplin into
-  `rawfile/fonts/` (via `withRawfile`) and injects them into the generated
-  `PackageProvider.ets`'s `fontResourceByFontFamily` (via
-  `withArkTSPackageProvider`). `@react-native-vector-icons/*` has no HarmonyOS
-  support: on HarmonyOS its components set `fontFamily` to the font's PostScript
-  name (`FontAwesome5Free-Solid`, `Ionicons`, `MaterialDesignIcons`, ...), and
-  RNOH never registers those families, so every icon rendered as a tofu box.
-- `packages/app-mobile/harmony-plugins/withJoplinHarmonyWebView.js` (new):
-  config plugin that injects
-  `WebCookieManager.setLazyInitializeWebEngine(true)` at the start of the
-  generated `EntryAbility.onCreate` (via `withEntryAbility`). Without it, RNOH's
-  networking layer (which reads cookies on every request because RN's
-  `XMLHttpRequest` defaults `withCredentials` to `true`) initialises the ArkWeb
-  engine during startup on a worker thread. The note WebView is created later on
-  the UI thread, where `CreateNWeb` then sees CEF as already initialised and
-  fails (`CreateNWeb: fail to create nweb instance` /
-  `NWebImpl::InitWebEngine, isReady:0`), leaving the note body blank. The lazy
-  flag defers the engine init to the first `<Web>` component.
-- `packages/app-mobile/harmony-plugins/withJoplinHarmonyBackButton.js` (new):
-  config plugin that adds an `onBackPress()` method to the generated
-  `pages/Index.ets` (`@Entry` page, via `withIndexPage`) that calls
-  `RNOHCoreContext.dispatchBackPress()` and returns `true`. RNOH's `RNAbility`
-  never forwards the HarmonyOS back gesture/button to JS, so without this the
-  back press bypassed RN entirely: Joplin's JS `BackButtonService` (which closes
-  the side menu, pops navigation, or exits at the root) never ran, and the
-  ability was moved straight to the background. The `@Entry` page's
-  `onBackPress` is the hook RNOH expects; `UIAbility.onBackPressed()` is not
-  (returning `true` there only moves the ability to the background instead of
-  consuming the back press).
+- `packages/app-mobile/harmony-plugins/anchor.js` (new): every plugin matches
+  expo-harmony template anchors with `requireString`/`replaceOnce`. A missing or
+  duplicated anchor fails `prebuild` with the file and plugin name instead of
+  silently skipping the injection (which is how SDK 57 dropped
+  `JoplinHarmonyPackage` from the package provider).
 - `packages/app-mobile/babel.config.js`: disables Babel runtime externalization
   for Metro script sources so the injected `expo/virtual/streams.js` prelude
   doesn't `require` before Metro's module system exists.
@@ -301,9 +280,10 @@ All four acceptance criteria above were verified on the HarmonyOS emulator
 
 - Launches without a red box or crash; startup completes
   (`Application initialized`) and all `buildStartupTasks/*` tasks finish. The
-  injected TurboModules register
-  (`Creating Turbo Module: RNCNetInfo/RNCGeolocation/RNGetRandomValues/JoplinDocumentPicker/JoplinCrypto/JoplinRsa/JoplinPermissions`)
-  without the `TurboModuleRegistry.getEnforcing` crash.
+  injected TurboModules register (`Creating Turbo Module:
+  RNGetRandomValues/JoplinCrypto/JoplinRsa/JoplinWebDav`) and the autolinked
+  ports (netinfo, geolocation, permissions, document picker) load without the
+  `TurboModuleRegistry.getEnforcing` crash.
 - The "Harmony POC" notebook with three seed notes appears, and the main screen
   renders (not blank): the SideMenu, header, and note list draw, and `hilog`
   shows `RNCSafeAreaProvider` mounts with real `initialWindowMetrics`.
