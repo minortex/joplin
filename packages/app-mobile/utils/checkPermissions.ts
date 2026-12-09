@@ -1,7 +1,6 @@
 import Logger from '@joplin/utils/Logger';
 
 import { Platform, PermissionsAndroid, Permission } from 'react-native';
-import { checkMultiple, requestMultiple, RESULTS } from 'react-native-permissions';
 import { isHarmony } from './platform';
 const logger = Logger.create('checkPermissions');
 
@@ -20,8 +19,18 @@ type HarmonyStatusMap = Record<HarmonyPermission, string>;
 const HARMONY_LOCATION: HarmonyPermission = 'ohos.permission.LOCATION';
 const HARMONY_APPROXIMATELY_LOCATION: HarmonyPermission = 'ohos.permission.APPROXIMATELY_LOCATION';
 
-const checkHarmonyPermissions = checkMultiple as unknown as (permissions: HarmonyPermission[])=> Promise<HarmonyStatusMap>;
-const requestHarmonyPermissions = requestMultiple as unknown as (permissions: HarmonyPermission[])=> Promise<HarmonyStatusMap>;
+interface HarmonyPermissionsModule {
+	checkMultiple: (permissions: HarmonyPermission[])=> Promise<HarmonyStatusMap>;
+	requestMultiple: (permissions: HarmonyPermission[])=> Promise<HarmonyStatusMap>;
+	RESULTS: { GRANTED: string; BLOCKED: string };
+}
+
+// Loaded lazily: react-native-permissions resolves its native TurboModule at
+// import time, which breaks Jest and platforms that never call it.
+const harmonyPermissions = (): HarmonyPermissionsModule => {
+	// eslint-disable-next-line @typescript-eslint/no-var-requires
+	return require('react-native-permissions');
+};
 
 // Maps the Android permission a call site happens to name to the HarmonyOS
 // permission(s) that actually grant it. HarmonyOS split location into a coarse
@@ -49,8 +58,9 @@ interface Options {
 
 export default async (permissions: Permission, { rationale, onRequestConfirmation }: Options = {}) => {
 	if (isHarmony()) {
+		const { checkMultiple, requestMultiple, RESULTS } = harmonyPermissions();
 		const harmonyNames = toHarmonyPermissions(permissions);
-		const checks = await checkHarmonyPermissions(harmonyNames);
+		const checks = await checkMultiple(harmonyNames);
 		const granted = harmonyNames.every(name => checks[name] === RESULTS.GRANTED);
 		logger.info('Checked HarmonyOS permissions:', harmonyNames, granted);
 		if (granted) {
@@ -61,7 +71,7 @@ export default async (permissions: Permission, { rationale, onRequestConfirmatio
 			return NEVER_ASK_AGAIN;
 		}
 
-		const results = await requestHarmonyPermissions(harmonyNames);
+		const results = await requestMultiple(harmonyNames);
 		logger.info('Requested HarmonyOS permissions:', results);
 		const values = harmonyNames.map(name => results[name]);
 		if (values.every(value => value === RESULTS.GRANTED)) {

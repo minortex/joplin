@@ -35,6 +35,13 @@ const runExportTask = async (
 	const exportTargetPath = join(await makeImportExportCacheDirectory(), 'jex-export.jex');
 	logger.info(`Exporting all folders to path ${exportTargetPath}`);
 
+	// Remove a leftover export from an interrupted previous run. The JEX writer
+	// refuses to overwrite an existing target ("Destination already exists"), so
+	// without this a second export would fail instead of replacing the old file.
+	if (await shim.fsDriver().exists(exportTargetPath)) {
+		await shim.fsDriver().remove(exportTargetPath);
+	}
+
 	setAfterCompleteListener(async (success: boolean) => {
 		if (success) {
 			await shareFile(exportTargetPath, 'application/jex');

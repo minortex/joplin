@@ -69,7 +69,8 @@
     "updatePluginTypes": "./packages/generator-joplin/updateTypes.sh",
     "validateFilenames": "node ./packages/tools/validateFilenames.js",
     "watch": "yarn workspaces foreach --worktree --parallel --verbose --interlaced --jobs 999 run watch",
-    "watchWebsite": "nodemon --delay 1 --watch Assets/WebsiteAssets --watch packages/tools/website --watch packages/tools/website/utils --watch packages/doc-builder/build --ext md,ts,js,mustache,css,tsx,gif,png,svg --exec \"node packages/tools/website/build.js && http-server --port 8077 ../joplin-website/docs -a localhost\""
+    "watchWebsite": "nodemon --delay 1 --watch Assets/WebsiteAssets --watch packages/tools/website --watch packages/tools/website/utils --watch packages/doc-builder/build --ext md,ts,js,mustache,css,tsx,gif,png,svg --exec \"node packages/tools/website/build.js && http-server --port 8077 ../joplin-website/docs -a localhost\"",
+    "harmony:functional-test": "yarn workspace @joplin/app-mobile harmony:functional-test"
   },
   "devDependencies": {
     "@crowdin/cli": "4",
@@ -154,6 +155,7 @@
     "@react-native-vector-icons/material-icons@npm:12.4.0": "patch:@react-native-vector-icons/material-icons@npm%3A12.4.0#~/.yarn/patches/@react-native-vector-icons-material-icons-npm-12.4.0-94138e627b.patch",
     "app-builder-lib@npm:26.15.6": "patch:app-builder-lib@npm%3A26.15.6#~/.yarn/patches/app-builder-lib-npm-26.15.6-010811df92.patch",
     "wasm-pack@npm:0.13.1": "patch:wasm-pack@npm%3A0.13.1#~/.yarn/patches/wasm-pack-npm-0.13.1-2a81da84b4.patch",
-    "@react-native-oh/react-native-harmony": "patch:@react-native-oh/react-native-harmony@npm%3A0.86.1#~/.yarn/patches/@react-native-oh-react-native-harmony-npm-0.86.1-d63fa7992a.patch"
+    "@react-native-oh/react-native-harmony": "patch:@react-native-oh/react-native-harmony@npm%3A0.86.1#~/.yarn/patches/@react-native-oh-react-native-harmony-npm-0.86.1-d63fa7992a.patch",
+    "@react-native-oh/react-native-harmony-cli@npm:~0.86.1": "patch:@react-native-oh/react-native-harmony-cli@npm%3A0.86.1#~/.yarn/patches/@react-native-oh-react-native-harmony-cli-npm-0.86.1-7e0822fd2e.patch"
   }
 }

@@ -543,6 +543,16 @@ export default class FsDriverRN extends FsDriverBase {
 			return;
 		}
 
+		// The RNFS Harmony port rejects copyFile whenever source and destination
+		// share a basename (regardless of whether the destination exists) and its
+		// unlink calls rmdir, which fails on files. The generic retry below then
+		// silently leaves the old file in place, so copy through base64 instead.
+		if (isHarmony()) {
+			const data = await RNFS.readFile(source, 'base64');
+			await RNFS.writeFile(dest, data, 'base64');
+			return;
+		}
+
 		let retry = false;
 		try {
 			await RNFS.copyFile(source, dest);

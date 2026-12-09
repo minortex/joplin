@@ -1,0 +1,59 @@
+diff --git a/dist/commands/codegen-harmony.js b/dist/commands/codegen-harmony.js
+index e00dedfa826a780b3ced1d4d753478e656d72372..34e247ecd38180becc8ce0427aefa0a482a4a213 100644
+--- a/dist/commands/codegen-harmony.js
++++ b/dist/commands/codegen-harmony.js
+@@ -172,14 +172,47 @@ function throwErrorIfUnsupportedCodegenVersion(codegenVersion, maxSupportedCodeg
+     }
+ }
+ function saveCodegenResult(fs, fileContentByPath, cppOutputPath, etsOutputPath, enableSafetyCheck) {
+-    prepareDirectory(cppOutputPath, enableSafetyCheck);
+-    prepareDirectory(etsOutputPath, enableSafetyCheck);
+-    prepareDirectory(etsOutputPath.copyWithNewSegment('components'), enableSafetyCheck);
+-    prepareDirectory(etsOutputPath.copyWithNewSegment('turboModules'), enableSafetyCheck);
+-    fileContentByPath.forEach((_fileContent, path) => {
+-        prepareDirectory(path.getDirectoryPath(), enableSafetyCheck);
+-    });
++    const nodeFs = require('node:fs');
++    const nodePath = require('node:path');
++    const expectedPaths = new Set();
++    fileContentByPath.forEach((_fileContent, path) => expectedPaths.add(path.getValue()));
++    const outputDirs = [
++        cppOutputPath,
++        etsOutputPath,
++        etsOutputPath.copyWithNewSegment('components'),
++        etsOutputPath.copyWithNewSegment('turboModules'),
++    ];
++    for (const dir of outputDirs) {
++        (0, core_1.maybeMakeDirectories)(dir);
++        const dirPath = dir.getValue();
++        if (!nodeFs.existsSync(dirPath)) {
++            continue;
++        }
++        if (enableSafetyCheck && !dirPath.startsWith(process.cwd())) {
++            throw new core_1.DescriptiveError({
++                whatHappened: `Tried to remove files in ${dirPath}\nand that path is outside current working directory`,
++                whatCanUserDo: ['Run codegen from different location'],
++            });
++        }
++        const removeStaleFiles = (currentPath) => {
++            for (const entry of nodeFs.readdirSync(currentPath, { withFileTypes: true })) {
++                const entryPath = nodePath.join(currentPath, entry.name);
++                if (entry.isDirectory()) {
++                    removeStaleFiles(entryPath);
++                } else if (!expectedPaths.has(entryPath)) {
++                    nodeFs.unlinkSync(entryPath);
++                }
++            }
++        };
++        removeStaleFiles(dirPath);
++    }
+     fileContentByPath.forEach((fileContent, path) => {
++        (0, core_1.maybeMakeDirectories)(path.getDirectoryPath());
++        // Keep unchanged files untouched so downstream native builds (CMake/Ninja)
++        // can remain incremental instead of rebuilding everything on every run.
++        if (fs.existsSync(path) && fs.readTextSync(path) === fileContent) {
++            return;
++        }
+         fs.writeTextSync(path, fileContent);
+     });
+ }

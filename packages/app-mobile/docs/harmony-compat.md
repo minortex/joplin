@@ -21,7 +21,7 @@ native surface we still own. Update this file in the same PR as any upgrade.
 
 ## Version matrix
 
-As of 2026-12-03 (`harmony-poc`).
+As of 2026-12-04 (`harmony-poc`, merged upstream `dev`).
 
 | Component | Version | Source | Notes |
 | --- | --- | --- | --- |
@@ -47,6 +47,7 @@ As of 2026-12-03 (`harmony-poc`).
 | Package | Version | Baseline | Status |
 | --- | --- | --- | --- |
 | `@expo-harmony/expo-document-picker` | `57.0.3-harmony.1` | `expo-document-picker@57.0.3` | In use; `pickDocument.harmony.ts` |
+| `@expo-harmony/expo-print` | `57.0.2-harmony.1` | `expo-print@57.0.2` | In use; note sharing/printing (upstream 3.8) |
 | `@react-native-ohos/clipboard` | `1.17.0` | `@react-native-clipboard/clipboard@1.16.3` | In use; copy/paste verified |
 | `@react-native-ohos/react-native-safe-area-context` | `5.6.4` | upstream 5.x | In use |
 | `@react-native-ohos/react-native-svg` | `15.13.0` | upstream 15.x | In use |

@@ -2,7 +2,10 @@
   "name": "@joplin/app-mobile",
   "description": "Joplin for Mobile",
   "license": "AGPL-3.0-or-later",
-  "version": "3.7.0",
+  "version": "3.8.0",
+  "installConfig": {
+    "hoistingLimits": "workspaces"
+  },
   "private": true,
   "scripts": {
     "start": "BROWSERSLIST_IGNORE_OLD_DATA=true react-native start --reset-cache",
@@ -20,6 +23,7 @@
     "test-ci": "node tools/runTestsConditionally.js",
     "test-ui-ios": "gulp uiTests",
     "watchInjectedJs": "gulp watchInjectedJs",
+    "postinstall": "jetify",
     "doctor:harmony": "expo-harmony doctor",
     "harmony:verify": "node scripts/harmony-verify.js",
     "harmony:smoke": "node scripts/harmony-smoke.js",
@@ -27,7 +31,7 @@
     "check:harmony": "expo-harmony prebuild . --check",
     "start:harmony": "expo-harmony start",
     "run:harmony": "expo-harmony run",
-    "postinstall": "jetify"
+    "harmony:functional-test": "node scripts/harmony-functional-test.js"
   },
   "dependencies": {
     "@babel/core": "7.29.7",
@@ -44,6 +48,7 @@
     "@expo-harmony/expo-local-authentication": "57.0.3-harmony.1",
     "@expo-harmony/expo-modules-autolinking": "57.0.16-harmony.1",
     "@expo-harmony/expo-modules-core": "57.0.23-harmony.1",
+    "@expo-harmony/expo-print": "57.0.2-harmony.1",
     "@expo-harmony/expo-sqlite": "57.0.4-harmony.1",
     "@expo-harmony/metro-config": "57.0.13-harmony.1",
     "@expo/metro-config": "57.0.13",
@@ -64,7 +69,7 @@
     "@react-native-documents/picker": "12.0.2",
     "@react-native-oh-tpl/react-native-permissions": "4.1.2-0.1.7",
     "@react-native-oh/react-native-harmony": "patch:@react-native-oh/react-native-harmony@npm%3A0.86.1#~/.yarn/patches/@react-native-oh-react-native-harmony-npm-0.86.1-d63fa7992a.patch",
-    "@react-native-oh/react-native-harmony-cli": "0.86.1",
+    "@react-native-oh/react-native-harmony-cli": "patch:@react-native-oh/react-native-harmony-cli@npm%3A0.86.1#~/.yarn/patches/@react-native-oh-react-native-harmony-cli-npm-0.86.1-7e0822fd2e.patch",
     "@react-native-ohos/clipboard": "1.17.0",
     "@react-native-ohos/geolocation": "3.5.0",
     "@react-native-ohos/netinfo": "12.0.0",
@@ -88,6 +93,7 @@
     "constants-browserify": "1.0.0",
     "crypto-browserify": "3.12.1",
     "deprecated-react-native-prop-types": "5.0.0",
+    "emoji-regex": "10.6.0",
     "events": "3.3.0",
     "expo": "patch:expo@npm%3A57.0.31#~/.yarn/patches/expo-npm-57.0.23-a2b19bd138.patch",
     "expo-audio": "57.0.5",
@@ -96,12 +102,13 @@
     "expo-image-manipulator": "57.0.21",
     "expo-local-authentication": "57.0.3",
     "expo-modules-core": "57.0.24",
+    "expo-print": "57.0.2",
     "expo-sqlite": "57.0.4",
     "js-draw": "1.33.0",
     "lodash": "4.18.1",
     "md5": "2.3.0",
-    "metro": "0.83.3",
-    "metro-config": "0.83.7",
+    "metro": "0.84.3",
+    "metro-config": "0.84.3",
     "path-browserify": "1.0.1",
     "prop-types": "15.8.1",
     "punycode": "2.3.1",
@@ -141,8 +148,6 @@
     "tar-stream": "3.2.0",
     "timers": "0.1.1",
     "url": "0.11.4",
-    "emoji-regex": "10.6.0",
-    "expo-print": "57.0.2",
     "web-streams-polyfill": "3.3.3"
   },
   "devDependencies": {
@@ -159,8 +164,9 @@
     "@react-native-community/cli": "20.2.0",
     "@react-native-community/cli-platform-android": "20.2.0",
     "@react-native-community/cli-platform-ios": "20.2.0",
-    "@react-native-oh/react-native-harmony-cli": "0.86.1",
+    "@react-native-oh/react-native-harmony-cli": "patch:@react-native-oh/react-native-harmony-cli@npm%3A0.86.1#~/.yarn/patches/@react-native-oh-react-native-harmony-cli-npm-0.86.1-7e0822fd2e.patch",
     "@react-native/babel-preset": "0.86.3",
+    "@react-native/jest-preset": "0.86.3",
     "@react-native/metro-config": "0.86.3",
     "@react-native/typescript-config": "0.86.3",
     "@sqlite.org/sqlite-wasm": "3.46.0-build2",
@@ -201,8 +207,7 @@
     "url-loader": "4.1.1",
     "webpack": "5.97.1",
     "webpack-cli": "5.1.4",
-    "webpack-dev-server": "5.2.6",
-    "@react-native/jest-preset": "0.86.3"
+    "webpack-dev-server": "5.2.6"
   },
   "engines": {
     "node": ">=20"
@@ -277,8 +282,5 @@
         "react-native-webview@~13.12.5"
       ]
     }
-  },
-  "installConfig": {
-    "hoistingLimits": "workspaces"
   }
 }

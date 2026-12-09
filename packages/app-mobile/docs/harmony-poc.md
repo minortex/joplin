@@ -150,6 +150,10 @@ Android/iOS/web are unaffected.
   implementation (`@expo-harmony/expo-document-picker`) wraps
   `@ohos.file.picker`; `copyToCacheDirectory` returns a `file://` URI in the app
   cache directory that the RNFS-based fs driver can read.
+- `@expo-harmony/expo-print` (`57.0.2-harmony.1`): the HarmonyOS port of
+  `expo-print`, used by the upstream 3.8 "share/print note" flow. Expo
+  autolinking registers `ExpoPrintModule`, so no app-level override is needed;
+  devices without the print framework reject with `ERR_PRINT_UNAVAILABLE`.
 - `packages/app-mobile/utils/shareFile.ts`: on HarmonyOS the shared file URL is
   built as an app file URI (`file://<bundleName>/<path>`) instead of a bare
   sandbox path (`file://<path>`). The system share sheet drops records whose
@@ -436,6 +440,16 @@ Harmony native layer doesn't rediscover them.
   `Camera/index.tsx` always enables `barcodeScannerSettings`, and the HarmonyOS
   port rejects live CameraView barcode scanning, emitting an extra
   `onMountError` ("Live CameraView barcode scanning is unavailable...").
+- **RNOH codegen rewrote every generated file on each build.** Its
+  `saveCodegenResult` (`@react-native-oh/react-native-harmony-cli`) deleted the generated C++/ETS
+  output directories and wrote all files again, so Ninja treated every generated
+  header as changed and recompiled ~250 C++ TUs even with no source changes
+  (x86-only no-op: 1m50s, mostly Ninja). The Yarn patch
+  `@react-native-oh-react-native-harmony-cli-npm-0.86.1-7e0822fd2e.patch` writes
+  a file only when its content differs and removes only stale files. With it, a
+  no-op x86 build is ~11s total (CMake up-to-date 13ms, Ninja 566ms). The newer
+  CLT 26.0.1.450 (hvigor 6.26.22) does not change this: codegen lives in the
+  RNOH npm package, and its hvigor native logic is unchanged.
 
 ## Known gaps / follow-ups
 
