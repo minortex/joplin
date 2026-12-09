@@ -1,4 +1,3 @@
-import * as QuickActions from 'react-native-quick-actions';
 import { _ } from '@joplin/lib/locale';
 import { Dispatch } from 'redux';
 import CommandService from '@joplin/lib/services/CommandService';
@@ -6,6 +5,7 @@ import Logger from '@joplin/utils/Logger';
 import { DeviceEventEmitter } from 'react-native';
 import { GotoNoteOptions } from './commands/util/goToNote';
 import { AttachFileAction } from './components/screens/Note/commands/attachFile';
+import { isHarmony } from './utils/platform';
 
 const logger = Logger.create('setupQuickActions');
 
@@ -15,6 +15,17 @@ type TData = {
 
 export default async (dispatch: Dispatch) => {
 	const userInfo = { url: '' };
+
+	// react-native-quick-actions has no HarmonyOS (RNOH) implementation. Skip
+	// it entirely there rather than importing the native module at startup.
+	if (isHarmony()) {
+		logger.info('QuickActions unsupported on HarmonyOS');
+		return null;
+	}
+
+	// Imported lazily so that platforms without a native implementation (such
+	// as HarmonyOS) never load the module.
+	const QuickActions = require('react-native-quick-actions');
 
 	if (!QuickActions.setShortcutItems) {
 		logger.info('QuickActions unsupported');

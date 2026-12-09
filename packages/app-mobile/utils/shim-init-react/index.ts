@@ -1,13 +1,17 @@
 import shimInitShared from './shimInitShared';
 
-import shim, { MobilePlatform } from '@joplin/lib/shim';
+import shim from '@joplin/lib/shim';
 const { GeolocationReact } = require('../geolocation-react.js');
-import RNFetchBlob from 'rn-fetch-blob';
-import { randomBytes } from 'react-native-quick-crypto';
 import FsDriverRN from '../fs-driver/fs-driver-rn';
-import { AppState, Linking, Platform } from 'react-native';
-import crypto from '../../services/e2ee/crypto';
+import { AppState, Linking } from 'react-native';
 import { reloadAppAsync } from 'expo';
+import * as RNFS from '@dr.pogodin/react-native-fs';
+import { isHarmony, mobilePlatformFromPlatformOs } from '../platform';
+import RnVersionInfo from '../rnVersionInfo';
+
+// rn-fetch-blob has no HarmonyOS (RNOH) implementation, so it's required
+// lazily. On HarmonyOS the code paths below fall back to RNFS instead.
+const getRNFetchBlob = (): typeof import('rn-fetch-blob').default => require('rn-fetch-blob').default;
 
 export default function shimInit() {
 	shim.Geolocation = GeolocationReact;
@@ -19,11 +23,18 @@ export default function shimInit() {
 		return shim.fsDriver_;
 	};
 
-	shim.crypto = crypto;
+	// react-native-quick-crypto / react-native-nitro-modules have no HarmonyOS
+	// (RNOH) implementation. HarmonyOS skips E2EE entirely (see
+	// buildStartupTasks.ts), so shim.crypto stays at its null default there;
+	// every other platform loads the E2EE crypto stack.
+	if (!isHarmony()) {
+		shim.crypto = require('../../services/e2ee/crypto').default;
+	}
 
 	shim.randomBytes = async (count: number) => {
+		const { randomBytes } = require('react-native-quick-crypto');
 		return new Promise<number[]>((resolve, reject) => {
-			randomBytes(count, (error, buffer) => {
+			randomBytes(count, (error: Error|null, buffer: Uint8Array) => {
 				if (error) {
 					reject(error);
 					return;
@@ -92,9 +103,9 @@ export default function shimInit() {
 		const method = options.method ? options.method : 'GET';
 		const overwrite = 'overwrite' in options ? options.overwrite : true;
 
-		const dirs = RNFetchBlob.fs.dirs;
 		let localFilePath = options.path;
-		if (localFilePath.indexOf('/') !== 0) localFilePath = `${dirs.DocumentDir}/${localFilePath}`;
+		const documentDir = isHarmony() ? RNFS.DocumentDirectoryPath : getRNFetchBlob().fs.dirs.DocumentDir;
+		if (localFilePath.indexOf('/') !== 0) localFilePath = `${documentDir}/${localFilePath}`;
 
 		if (!overwrite) {
 			if (await shim.fsDriver().exists(localFilePath)) {
@@ -107,7 +118,7 @@ export default function shimInit() {
 
 		const doFetchBlob = () => {
 			type Method = 'POST' | 'GET' | 'DELETE' | 'PUT';
-			return RNFetchBlob.config({
+			return getRNFetchBlob().config({
 				path: localFilePath,
 				trusty: options.ignoreTlsErrors,
 			}).fetch(method as Method, url, headers);
@@ -145,9 +156,9 @@ export default function shimInit() {
 		const method = options.method ? options.method : 'POST';
 
 		try {
-			const response = await RNFetchBlob.config({
+			const response = await getRNFetchBlob().config({
 				trusty: options.ignoreTlsErrors,
-			}).fetch(method, url, headers, RNFetchBlob.wrap(options.path));
+			}).fetch(method, url, headers, getRNFetchBlob().wrap(options.path));
 
 			// Returns an object that's roughly compatible with a standard Response object
 			return {
@@ -164,7 +175,9 @@ export default function shimInit() {
 	};
 
 	shim.readLocalFileBase64 = async function(path) {
-		return RNFetchBlob.fs.readFile(path, 'base64');
+		// rn-fetch-blob has no HarmonyOS (RNOH) implementation; RNFS does.
+		if (isHarmony()) return RNFS.readFile(path, 'base64');
+		return getRNFetchBlob().fs.readFile(path, 'base64');
 	};
 
 	shim.openUrl = url => {
@@ -172,7 +185,7 @@ export default function shimInit() {
 	};
 
 	shim.mobilePlatform = () => {
-		return Platform.OS as MobilePlatform;
+		return mobilePlatformFromPlatformOs();
 	};
 
 	shim.isAppleSilicon = () => {
@@ -180,8 +193,7 @@ export default function shimInit() {
 	};
 
 	shim.appVersion = () => {
-		const p = require('react-native-version-info').default;
-		return p.appVersion;
+		return RnVersionInfo.appVersion;
 	};
 
 	shim.restartApp = () => {
@@ -202,4 +214,3 @@ export default function shimInit() {
 
 	shimInitShared();
 }
-

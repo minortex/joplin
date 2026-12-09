@@ -1,19 +1,29 @@
 import FsDriverBase, { ReadDirStatsOptions } from '@joplin/lib/fs-driver-base';
-import RNFetchBlob from 'rn-fetch-blob';
-import QuickCrypto from 'react-native-quick-crypto';
+
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import RNSAF, { DocumentFileDetail, openDocumentTree } from '@joplin/react-native-saf-x';
 import type { StatResultT, ReadDirResItemT } from '@dr.pogodin/react-native-fs';
 
 type RnfsStatLike = StatResultT | ReadDirResItemT | DocumentFileDetail;
 import { Platform } from 'react-native';
+import { Buffer } from 'buffer';
 import tarCreate from './tarCreate';
 import tarExtract from './tarExtract';
 import JoplinError from '@joplin/lib/JoplinError';
 const md5 = require('md5');
 import { resolve } from 'path';
 import Logger from '@joplin/utils/Logger';
+import { isHarmony } from '../platform';
 const logger = Logger.create('fs-driver-rn');
+
+// rn-fetch-blob has no HarmonyOS (RNOH) implementation, so it's required
+// lazily. On HarmonyOS the code paths below use RNFS instead.
+const getRNFetchBlob = (): typeof import('rn-fetch-blob').default => require('rn-fetch-blob').default;
+
+interface QuickCryptoConversion {
+	ab2str: (buffer: ArrayBuffer, encoding: string)=> string;
+	binaryLikeToArrayBuffer: (data: string, encoding: string)=> ArrayBuffer;
+}
 
 const ANDROID_URI_PREFIX = 'content://';
 
@@ -263,7 +273,7 @@ export default class FsDriverRN extends FsDriverBase {
 			await this.appendSafFile_(path, content, encoding);
 		} else if (encoding === SupportedEncoding.Utf8) {
 			// RNFS base64-encodes UTF-8 text before passing it to native code. RNFetchBlob accepts it directly.
-			await RNFetchBlob.fs.appendFile(path, content, encoding);
+			await getRNFetchBlob().fs.appendFile(path, content, encoding);
 		} else {
 			await RNFS.appendFile(path, content, encoding);
 		}
@@ -279,7 +289,10 @@ export default class FsDriverRN extends FsDriverBase {
 
 		// We need to use rn-fetch-blob here due to this bug:
 		// https://github.com/itinance/react-native-fs/issues/700
-		return RNFetchBlob.fs.writeFile(path, content, encoding);
+		// rn-fetch-blob has no HarmonyOS (RNOH) implementation, so use the
+		// RNFS implementation there instead.
+		if (isHarmony()) return RNFS.writeFile(path, content, encoding);
+		return getRNFetchBlob().fs.writeFile(path, content, encoding);
 	}
 
 	// same as rm -rf
@@ -571,11 +584,18 @@ export default class FsDriverRN extends FsDriverBase {
 
 		if (!length) return null;
 		const data = await RNFS.read(handle.path, length, handle.offset, encoding === SupportedEncoding.Ascii ? SupportedEncoding.Base64 : encoding);
-		// RNFS decodes ASCII reads with the JS Buffer polyfill. Use QuickCrypto's
-		// native conversion to preserve the same one-byte-per-character result.
-		const output = encoding === SupportedEncoding.Ascii && data
-			? QuickCrypto.ab2str(QuickCrypto.binaryLikeToArrayBuffer(data, 'base64'), 'latin1')
-			: data;
+		// RNFS decodes ASCII reads with the JS Buffer polyfill. On other platforms,
+		// use QuickCrypto's native conversion to preserve the same
+		// one-byte-per-character result; Harmony has no QuickCrypto.
+		let output = data;
+		if (encoding === SupportedEncoding.Ascii && data) {
+			if (isHarmony()) {
+				output = Buffer.from(data, 'base64').toString('latin1');
+			} else {
+				const quickCrypto = require('react-native-quick-crypto').default as QuickCryptoConversion;
+				output = quickCrypto.ab2str(quickCrypto.binaryLikeToArrayBuffer(data, 'base64'), 'latin1');
+			}
+		}
 		// eslint-disable-next-line require-atomic-updates
 		handle.offset += length;
 		return output ? output : null;
@@ -627,7 +647,9 @@ export default class FsDriverRN extends FsDriverBase {
 	}
 
 	public getAppDirectoryPath() {
-		return RNFetchBlob.fs.dirs.DocumentDir;
+		// rn-fetch-blob has no HarmonyOS (RNOH) implementation; RNFS does.
+		if (isHarmony()) return RNFS.DocumentDirectoryPath;
+		return getRNFetchBlob().fs.dirs.DocumentDir;
 	}
 
 	public isUsingAndroidSAF() {

@@ -1,8 +1,32 @@
 {
   "name": "Joplin",
   "displayName": "Joplin",
+  "platforms": [
+    "ios",
+    "android",
+    "harmony"
+  ],
+  "experiments": {
+    "outOfTreePlatforms": true
+  },
   "plugins": [
     "@react-native-community/datetimepicker",
-    "expo-audio"
-  ]
+    "expo-audio",
+    "./harmony-plugins/withJoplinHarmonyTurboModules",
+    "@expo-harmony/prebuild-config",
+    [
+      "@expo-harmony/expo-build-properties",
+      {
+        "harmony": {
+          "compatibleSdkVersion": 23,
+          "targetSdkVersion": 24
+        }
+      }
+    ]
+  ],
+  "harmony": {
+    "bundleName": "net.cozic.joplin",
+    "label": "Joplin",
+    "versionCode": 1
+  }
 }

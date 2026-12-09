@@ -108,3 +108,63 @@ const config = {
 };
 
 module.exports = mergeConfig(defaultConfig, getExpoDefaultConfig(__dirname), config);
+
+// The app imports `@dr.pogodin/react-native-fs` directly (fs-driver-rn,
+// database-driver-react-native, shim-init-react). RNOH's HarmonyOS autolinking
+// only declares the `react-native-fs` alias, so `@dr.pogodin/react-native-fs`
+// is not redirected and its JS wrapper reads `getConstants().DocumentDirectoryPath`
+// from the RNOH `ReactNativeFs` TurboModule — a key the HarmonyOS implementation
+// does not expose (it returns `FileSandBoxPath`). That leaves
+// `DocumentDirectoryPath` undefined and crashes profile startup. Redirect it to
+// the HarmonyOS fork (same API surface) on the harmony platform only.
+//
+// This lives in the base resolver (not in withHarmonyConfig options) so that
+// `fixedRuntime` stays true: expo-harmony disables the fixed runtime contract as
+// soon as `resolveRequest`/`redirects`/`emptyModules` are passed to
+// withHarmonyConfig, which then fails the build's runtime validation.
+const previousResolveRequest = module.exports.resolver.resolveRequest;
+const isDrPogodinFs = moduleName => moduleName === '@dr.pogodin/react-native-fs'
+	|| moduleName.startsWith('@dr.pogodin/react-native-fs/');
+module.exports.resolver.resolveRequest = (context, moduleName, platform) => {
+	const resolve = previousResolveRequest ?? context.resolveRequest;
+	if (platform === 'harmony' && isDrPogodinFs(moduleName)) {
+		return resolve(context, moduleName.replace('@dr.pogodin/react-native-fs', '@react-native-ohos/react-native-fs'), platform);
+	}
+	return resolve(context, moduleName, platform);
+};
+
+// HarmonyOS (RNOH) support via expo-harmony. `withHarmonyConfig` is applied
+// unconditionally but is a no-op unless EXPO_METRO_TARGET=harmony (which the
+// expo-harmony CLI sets). Android/iOS/web builds are therefore unaffected.
+// See docs/harmony-poc.md.
+const { withHarmonyConfig } = require('@expo-harmony/metro-config');
+
+// Upstream Expo CLI's multi-platform resolver asks expo-modules-autolinking for
+// the "support package" of each platform. That package only knows about
+// ios/android/web/tvos/macos and throws for anything else, so resolving a
+// `harmony` module crashes with "No support package is known for platform".
+// @expo-harmony/metro-config registers `harmony` through Expo's out-of-tree
+// platform channel but does not teach this upstream lookup about it. Harmony
+// has no separate React Native support package (RNOH is wired in separately),
+// so report `null`, matching the web/devtools behaviour.
+//
+// `expo/internal/unstable-autolinking-exports` re-exports the platforms module
+// through a live getter, so mutating the module export is picked up by Expo CLI.
+if (process.env.EXPO_METRO_TARGET === 'harmony') {
+	const platforms = require('expo-modules-autolinking/build/platforms');
+	const getSupportPackageForPlatform = platforms.getSupportPackageForPlatform;
+	if (typeof getSupportPackageForPlatform === 'function' && !getSupportPackageForPlatform.__joplinHarmonyPatched) {
+		const patched = platform => platform === 'harmony' ? null : getSupportPackageForPlatform(platform);
+		patched.__joplinHarmonyPatched = true;
+		platforms.getSupportPackageForPlatform = patched;
+	}
+}
+
+module.exports = withHarmonyConfig(module.exports, {
+	enabled: process.env.EXPO_METRO_TARGET === 'harmony',
+	projectRoot: path.resolve(__dirname),
+	aliases: {
+		// RNOH ships its own React build; see docs/harmony-poc.md.
+		react: 'react-harmony',
+	},
+});

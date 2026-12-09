@@ -20,6 +20,7 @@ import Folder from '@joplin/lib/models/Folder';
 import Clipboard from '@react-native-clipboard/clipboard';
 const md5 = require('md5');
 import BackButtonService from '../../../services/BackButtonService';
+import { isHarmony } from '../../../utils/platform';
 import NavService, { OnNavigateCallback as OnNavigateCallback } from '@joplin/lib/services/NavService';
 import { ModelType } from '@joplin/lib/BaseModel';
 import { fileExtension, friendlySafeFilename, safeFileExtension } from '@joplin/lib/path-utils';
@@ -620,7 +621,9 @@ class NoteScreenComponent extends BaseScreenComponent<ComponentProps, State> imp
 
 	public async requestGeoLocationPermissions() {
 		if (!Setting.value('trackLocation')) return;
-		if (Platform.OS === 'web') return;
+		// HarmonyOS (RNOH) has no PermissionsAndroid module, so the permission
+		// request below would crash on undefined. The POC doesn't use location.
+		if (Platform.OS === 'web' || isHarmony()) return;
 
 		const response = await checkPermissions(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION, {
 			onRequestConfirmation: async () => {

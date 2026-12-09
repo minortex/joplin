@@ -1,4 +1,4 @@
-import { Linking, Platform } from 'react-native';
+import { Linking } from 'react-native';
 import injectedJs from './injectedJs';
 import PoorManIntervals from '@joplin/lib/PoorManIntervals';
 import makeShowMessageBox from '../makeShowMessageBox';
@@ -9,8 +9,9 @@ import * as mimeUtils from '@joplin/lib/mime-utils';
 import Resource from '@joplin/lib/models/Resource';
 import { getLocales } from 'react-native-localize';
 import type Setting from '@joplin/lib/models/Setting';
-import shim, { MobilePlatform } from '@joplin/lib/shim';
+import shim from '@joplin/lib/shim';
 import { closestSupportedLocale, defaultLocale, setLocale } from '@joplin/lib/locale';
+import { mobilePlatformFromPlatformOs } from '../platform';
 
 const shimInitShared = () => {
 	shim.sjclModule = require('@joplin/lib/vendor/sjcl-rn.js');
@@ -62,7 +63,7 @@ const shimInitShared = () => {
 	shim.showMessageBox = makeShowMessageBox(null);
 
 	shim.mobilePlatform = () => {
-		return Platform.OS as MobilePlatform;
+		return mobilePlatformFromPlatformOs();
 	};
 
 	shim.platformArch = () => {

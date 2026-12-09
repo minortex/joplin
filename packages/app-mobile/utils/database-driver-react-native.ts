@@ -4,6 +4,7 @@ import * as RNFS from '@dr.pogodin/react-native-fs';
 import { NativeModules, Platform } from 'react-native';
 import shim from '@joplin/lib/shim';
 import { join } from 'path';
+import { isHarmony } from './platform';
 
 // cspell:ignore NSURLI
 
@@ -13,6 +14,10 @@ const getDatabaseDirectory = async () => {
 		databaseDirectory = `${RNFS.LibraryDirectoryPath}/LocalDatabase/`;
 	} else if (Platform.OS === 'android') {
 		databaseDirectory = NativeModules.SystemInformationPackage?.getConstants()?.databaseDirectory;
+	} else if (isHarmony()) {
+		// RNOH has no SystemInformationPackage equivalent; use the app's
+		// document directory, which is writable and persistent on HarmonyOS.
+		databaseDirectory = `${RNFS.DocumentDirectoryPath}/LocalDatabase/`;
 	}
 	if (!databaseDirectory) throw new Error('Unable to determine database path.');
 

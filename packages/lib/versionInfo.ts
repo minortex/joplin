@@ -6,6 +6,7 @@ import KeychainService from './services/keychain/KeychainService';
 import { Plugins } from './services/plugins/PluginService';
 import shim from './shim';
 import SyncTargetRegistry from './SyncTargetRegistry';
+import { getCollator } from './models/utils/getCollator';
 
 const logger = Logger.create('versionInfo');
 
@@ -35,7 +36,7 @@ function getPluginLists(plugins: Plugins): PluginList {
 		}
 	}
 
-	pluginList.sort(Intl.Collator().compare);
+	pluginList.sort(getCollator().compare);
 
 	let completeList = '';
 	let summary = '';

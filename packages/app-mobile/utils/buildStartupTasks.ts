@@ -19,7 +19,7 @@ import SyncTargetJoplinCloud from '@joplin/lib/SyncTargetJoplinCloud';
 import { completePendingAuthentication } from '@joplin/lib/services/joplinCloudUtils';
 import SyncTargetOneDrive from '@joplin/lib/SyncTargetOneDrive';
 import initProfile from '@joplin/lib/services/profileConfig/initProfile';
-import VersionInfo from 'react-native-version-info';
+import RnVersionInfo from './rnVersionInfo';
 const AlarmServiceDriver = require('../services/AlarmServiceDriver').default;
 import NavService from '@joplin/lib/services/NavService';
 import { Dispatch, Store } from 'redux';
@@ -75,9 +75,6 @@ import setIgnoreTlsErrors from '../utils/TlsUtils';
 import ShareService from '@joplin/lib/services/share/ShareService';
 import { loadMasterKeysFromSettings, migrateMasterPassword, migratePpk } from '@joplin/lib/services/e2ee/utils';
 import { setRSA } from '@joplin/lib/services/e2ee/ppk/ppk';
-import RSA from '../services/e2ee/RSA.react-native';
-import { runIntegrationTests as runRsaIntegrationTests } from '@joplin/lib/services/e2ee/ppk/ppkTestUtils';
-import { runIntegrationTests as runCryptoIntegrationTests } from '@joplin/lib/services/e2ee/cryptoTestUtils';
 import { getCurrentProfile } from '@joplin/lib/services/profileConfig';
 import { getDatabaseName, getPluginDataDir, getProfilesRootDir, getResourceDir } from '../services/profiles';
 import userFetcher, { initializeUserFetcher } from '@joplin/lib/utils/userFetcher';
@@ -97,9 +94,10 @@ import { Profile } from '@joplin/lib/services/profileConfig/types';
 import shim from '@joplin/lib/shim';
 import { Platform } from 'react-native';
 import VoiceTyping from '../services/voiceTyping/VoiceTyping';
-import whisper from '../services/voiceTyping/whisper';
 import PerFolderSortOrderService from '@joplin/lib/services/sortOrder/PerFolderSortOrderService';
 import getConflictFolderId from '@joplin/lib/models/utils/getConflictFolderId';
+import { insertHarmonySeedDataIfNeeded } from './harmonySeed';
+import { isHarmony } from './platform';
 const mobileConfig = require('@joplin/mobile-config').default;
 
 
@@ -225,7 +223,7 @@ const buildStartupTasks = (
 		// require('@joplin/lib/ntpDate').setLogger(reg.logger());
 
 		reg.logger().info('====================================');
-		reg.logger().info(`Starting application ${Setting.value('appId')} v${VersionInfo.appVersion} (${Setting.value('env')})`);
+		reg.logger().info(`Starting application ${Setting.value('appId')} v${RnVersionInfo.appVersion} (${Setting.value('env')})`);
 
 		const dbLogger = new Logger();
 		dbLogger.addTarget(TargetType.Database, { database: logDatabase, source: 'm' });
@@ -339,6 +337,13 @@ const buildStartupTasks = (
 		KeymapService.instance().initialize();
 	});
 	addTask('buildStartupTasks/set up E2EE', async () => {
+		// react-native-quick-crypto (Nitro modules) and react-native-rsa-native
+		// have no HarmonyOS (RNOH) implementation, so the E2EE stack cannot be
+		// initialised there. The POC doesn't exercise E2EE; skipping this task
+		// keeps the rest of startup working. See docs/harmony-poc.md.
+		if (isHarmony()) return;
+
+		const RSA = require('../services/e2ee/RSA.react-native').default;
 		setRSA(RSA);
 
 		EncryptionService.fsDriver_ = shim.fsDriver();
@@ -375,13 +380,27 @@ const buildStartupTasks = (
 		eventManager.on(EventName.NoteLockSessionChange, noteLockSessionChangeListener_);
 	});
 	addTask('buildStartupTasks/set up sharing', async () => {
+		// ShareService depends on EncryptionService, whose constructor loads the
+		// E2EE crypto stack (react-native-quick-crypto / Nitro) that has no
+		// HarmonyOS implementation. The POC doesn't use sharing; skip it there.
+		if (isHarmony()) return;
 		await ShareService.instance().initialize(store, EncryptionService.instance());
 	});
 	addTask('buildStartupTasks/migrate PPK', async () => {
 		await migratePpk();
 	});
 	addTask('buildStartupTasks/set up voice typing', async () => {
+		// @joplin/whisper-voice-typing is a Nitro native module with no HarmonyOS
+		// (RNOH) implementation, so it can't be loaded there. The POC doesn't use
+		// voice typing; skip it on HarmonyOS.
+		if (isHarmony()) return;
+		const whisper = require('../services/voiceTyping/whisper').default;
 		VoiceTyping.initialize([whisper]);
+	});
+	addTask('buildStartupTasks/seed harmony POC data', async () => {
+		// No-op outside HarmonyOS/dev builds. Gives the POC a notebook to browse
+		// without requiring sync or E2EE.
+		await insertHarmonySeedDataIfNeeded();
 	});
 	addTask('buildStartupTasks/load folders', async () => {
 		await refreshFolders(dispatch, '');
@@ -500,7 +519,11 @@ const buildStartupTasks = (
 				// might change the notifications.
 				void AlarmService.updateAllNotifications();
 
-				void DecryptionWorker.instance().scheduleStart();
+				// The decryption worker needs the E2EE crypto stack, which has no
+				// HarmonyOS (RNOH) implementation, so it is not set up there.
+				if (!isHarmony()) {
+					void DecryptionWorker.instance().scheduleStart();
+				}
 
 				// Collect revisions more frequently on mobile because it doesn't auto-save
 				// and it cannot collect anything when the app is not active.
@@ -553,6 +576,11 @@ const buildStartupTasks = (
 		// just print some messages in the console.
 		// ----------------------------------------------------------------------------
 		if (mobileConfig.runStartupTests()) {
+			// These exercise the E2EE native stack, which has no HarmonyOS
+			// (RNOH) implementation. Skip them there.
+			if (isHarmony()) return;
+			const { runIntegrationTests: runRsaIntegrationTests } = require('@joplin/lib/services/e2ee/ppk/ppkTestUtils');
+			const { runIntegrationTests: runCryptoIntegrationTests } = require('@joplin/lib/services/e2ee/cryptoTestUtils');
 			await runRsaIntegrationTests();
 			await runCryptoIntegrationTests();
 			await runOnDeviceFsDriverTests();

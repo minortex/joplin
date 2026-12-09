@@ -4,6 +4,7 @@ import getPackageInfo from './getPackageInfo';
 import PluginService, { PluginSettings } from '@joplin/lib/services/plugins/PluginService';
 import Setting from '@joplin/lib/models/Setting';
 import { _ } from '@joplin/lib/locale';
+import { isHarmony } from './platform';
 
 const getWebViewVersionText = () => {
 	if (Platform.OS === 'android') {
@@ -22,6 +23,8 @@ const getOSVersion = (): string => {
 		return _('Android API level: %d', Platform.Version);
 	} else if (Platform.OS === 'ios') {
 		return _('iOS version: %s', Platform.Version);
+	} else if (isHarmony()) {
+		return _('HarmonyOS version: %s', Platform.Version ?? _('Unknown'));
 	} else if (Platform.OS === 'web') {
 		return `User agent: ${navigator.userAgent}`;
 	} else {

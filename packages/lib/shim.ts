@@ -77,6 +77,7 @@ export enum MobilePlatform {
 	None = '',
 	Android = 'android',
 	Ios = 'ios',
+	Harmony = 'harmony',
 	Web = 'web',
 }
 

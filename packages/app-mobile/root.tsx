@@ -91,6 +91,7 @@ SyncTargetRegistry.addClass(SyncTargetJoplinCloud);
 import DecryptionWorker from '@joplin/lib/services/DecryptionWorker';
 import EncryptionService from '@joplin/lib/services/e2ee/EncryptionService';
 import setupNotifications from './utils/setupNotifications';
+import { isHarmony } from './utils/platform';
 import { loadMasterKeysFromSettings } from '@joplin/lib/services/e2ee/utils';
 import { Theme, ThemeAppearance } from '@joplin/lib/themes/type';
 import ProfileSwitcher from './components/ProfileSwitcher/ProfileSwitcher';
@@ -204,18 +205,23 @@ const generalMiddleware = (store: any) => (next: any) => async (action: any) => 
 		(action.type === 'SETTING_UPDATE_ONE' && (action.key === 'syncInfoCache' || action.key.startsWith('encryption.')))
 		|| action.type === 'SETTING_UPDATE_ALL'
 	) {
-		await loadMasterKeysFromSettings(EncryptionService.instance());
-		void DecryptionWorker.instance().scheduleStart();
-		const loadedMasterKeyIds = EncryptionService.instance().loadedMasterKeyIds();
+		// HarmonyOS has no E2EE crypto stack (react-native-quick-crypto / Nitro),
+		// so EncryptionService can't be constructed there. The POC doesn't use
+		// E2EE; skip the master-key/sync side effects on HarmonyOS.
+		if (!isHarmony()) {
+			await loadMasterKeysFromSettings(EncryptionService.instance());
+			void DecryptionWorker.instance().scheduleStart();
+			const loadedMasterKeyIds = EncryptionService.instance().loadedMasterKeyIds();
 
-		storeDispatch({
-			type: 'MASTERKEY_REMOVE_NOT_LOADED',
-			ids: loadedMasterKeyIds,
-		});
+			storeDispatch({
+				type: 'MASTERKEY_REMOVE_NOT_LOADED',
+				ids: loadedMasterKeyIds,
+			});
 
-		// Schedule a sync operation so that items that need to be encrypted
-		// are sent to sync target.
-		void reg.scheduleSync(null, null, true);
+			// Schedule a sync operation so that items that need to be encrypted
+			// are sent to sync target.
+			void reg.scheduleSync(null, null, true);
+		}
 	}
 
 	if (

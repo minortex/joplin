@@ -7,6 +7,9 @@
 	"exclude": [
 		//Files that don't need transpilation
 		"**/node_modules",
+		//Generated HarmonyOS (RNOH) native project + its OHPM dependencies
+		"harmony",
+		"**/oh_modules",
 		"gulpfile.ts",
 		"tools/*.ts",
 	],
