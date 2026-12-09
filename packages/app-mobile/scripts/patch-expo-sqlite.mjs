@@ -30,10 +30,14 @@ if (!fs.existsSync(pkgDir)) {
 try {
 	const { version } = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8'));
 	if (version !== EXPECTED_VERSION) {
-		console.warn(`[patch-expo-sqlite] WARNING: expo-sqlite ${version} != ${EXPECTED_VERSION}; prebuilt patch har may be stale. Regenerate patches/expo-sqlite/library.har.`);
+		throw new Error(`[patch-expo-sqlite] expo-sqlite ${version} != ${EXPECTED_VERSION}: the prebuilt patch har is stale. Regenerate patches/expo-sqlite/library.har, update EXPECTED_VERSION here, and re-test JEX import/export on a device.`);
 	}
-} catch {
-	// ignore
+} catch (error) {
+	if (error && error.message && error.message.includes('[patch-expo-sqlite]')) {
+		throw error;
+	}
+	// Reading the installed version failed; leave the copy in place and let the
+	// version check script report the problem.
 }
 
 fs.copyFileSync(src, dst);
