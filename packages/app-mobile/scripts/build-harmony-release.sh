@@ -5,7 +5,10 @@ set -euo pipefail
 app_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 repo_dir="$(cd "${app_dir}/../.." && pwd)"
 harmony_dir="${app_dir}/harmony"
-signing_file="${app_dir}/signing/joplin-debug.json5"
+signing_file="${HARMONY_SIGNING_CONFIG:-${app_dir}/signing/joplin-release.json5}"
+if [ ! -f "${signing_file}" ]; then
+	signing_file="${app_dir}/signing/joplin-debug.json5"
+fi
 unsigned_hap="${harmony_dir}/entry/build/default/outputs/default/entry-default-unsigned.hap"
 signed_hap="${harmony_dir}/entry/build/default/outputs/default/entry-default-signed.hap"
 sign_tool="${repo_dir}/../clt26/command-line-tools/sdk/default/openharmony/toolchains/lib/hap-sign-tool.jar"
@@ -13,7 +16,7 @@ sign_tool="${repo_dir}/../clt26/command-line-tools/sdk/default/openharmony/toolc
 cd "${app_dir}"
 source scripts/harmony-env.sh
 
-export EXPO_HARMONY_SIGNING_CONFIG_FILE=./signing/joplin-debug.json5
+export EXPO_HARMONY_SIGNING_CONFIG_FILE=".${signing_file#${app_dir}}"
 ./node_modules/.bin/expo-harmony prebuild
 
 (

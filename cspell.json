@@ -84,12 +84,17 @@
         {
             "name": "dictionary4",
             "path": "packages/tools/cspell/dictionary4.txt"
+        },
+        {
+            "name": "dictionary5",
+            "path": "packages/tools/cspell/dictionary5.txt"
         }
 	],
 	"dictionaries": [
         "dictionary1",
         "dictionary2",
         "dictionary3",
-        "dictionary4"
+        "dictionary4",
+        "dictionary5"
     ]
 }

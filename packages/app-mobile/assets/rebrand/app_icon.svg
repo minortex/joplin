@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    
+    <linearGradient id="materialBlueBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2196F3" />
+      <stop offset="60%" stop-color="#1976D2" />
+      <stop offset="100%" stop-color="#0D47A1" />
+    </linearGradient>
+
+    
+    <linearGradient id="mdCardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F5F9FF" />
+    </linearGradient>
+
+    
+    <linearGradient id="mdJGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1976D2" />
+      <stop offset="100%" stop-color="#0D47A1" />
+    </linearGradient>
+
+    
+    <filter id="mdElevation" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="16" stdDeviation="24" flood-color="#0A244D" flood-opacity="0.35" />
+    </filter>
+  </defs>
+
+  
+  <rect x="64" y="64" width="896" height="896" rx="210" ry="210" fill="url(#materialBlueBg)" />
+
+  
+  <rect x="68" y="68" width="888" height="888" rx="206" ry="206" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="6" />
+
+  
+  <rect x="270" y="220" width="460" height="580" rx="48" ry="48" fill="#1565C0" fill-opacity="0.3" transform="rotate(-4 500 510)" />
+
+  
+  <g filter="url(#mdElevation)">
+    <path d="M 310 220 
+             L 600 220 
+             L 730 350 
+             L 730 748 
+             A 48 48 0 0 1 682 796 
+             L 310 796 
+             A 48 48 0 0 1 262 748 
+             L 262 268 
+             A 48 48 0 0 1 310 220 Z" fill="url(#mdCardGrad)" />
+  </g>
+
+  
+  <path d="M 600 220 L 600 310 A 40 40 0 0 0 640 350 L 730 350 Z" fill="#D0E4FF" />
+
+  
+  <rect x="330" y="320" width="180" height="20" rx="10" fill="#E3F2FD" />
+  <rect x="330" y="364" width="120" height="16" rx="8" fill="#E3F2FD" />
+
+  
+  <path d="M 570 390 
+           L 570 595 
+           C 570 670, 505 710, 435 710 
+           C 390 710, 362 688, 354 660 
+           C 350 642, 364 626, 384 626 
+           C 400 626, 412 636, 420 648 
+           C 426 656, 436 660, 448 660 
+           C 475 660, 498 642, 498 595 
+           L 498 390 
+           C 498 370, 514 354, 534 354 
+           C 554 354, 570 370, 570 390 Z" fill="url(#mdJGrad)" />
+
+  
+  <rect x="450" y="354" width="120" height="44" rx="22" fill="url(#mdJGrad)" />
+</svg>

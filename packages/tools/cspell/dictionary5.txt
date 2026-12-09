@@ -1,0 +1,11 @@
+exsqlite
+hvigorw
+libexpo
+napi
+nullptr
+RNOH
+SIGTRAP
+tsfn
+Vdbe
+VDBE
+Vtab

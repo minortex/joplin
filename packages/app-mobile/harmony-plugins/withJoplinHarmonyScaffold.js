@@ -13,9 +13,12 @@
 const path = require('path');
 const {
 	HarmonyResources,
+	withAppJson,
 	withArkTSPackageProvider,
 	withEntryAbility,
 	withIndexPage,
+	withMedia,
+	withModuleJson,
 	withProjectBuildProfile,
 	withRawfile,
 	withStrings,
@@ -184,11 +187,73 @@ function applyBuildProfile(config) {
 	});
 }
 
+// --- Layered app icon ---
+
+// HarmonyOS/AppGallery requires the package app icon to be a *layered* image
+// (separate background + foreground), 1024x1024 each, square and without
+// baked-in rounded corners or an opaque full-bleed frame. A single flattened
+// rounded PNG is rejected during review ("rounded corners + transparent
+// pixels"). We ship the two layers from assets/rebrand/harmony-icon and point
+// AppScope/app.json5 at the layered-image descriptor.
+const ICON_ASSET_DIR = 'assets/rebrand/harmony-icon';
+const LAYERED_ICON_FILE = 'app_icon_layered.json';
+
+function applyLayeredIcon(config) {
+	const area = `${PLUGIN}/layeredIcon`;
+	const assetDir = path.join(__dirname, '..', ICON_ASSET_DIR);
+
+	const layeredContent = `${JSON.stringify({
+		'layered-image': {
+			background: '$media:app_icon_background',
+			foreground: '$media:app_icon_foreground',
+		},
+	}, null, 2)}\n`;
+
+	config = withMedia(config, (mod) => {
+		const media = mod.modResults;
+		// The launcher shows the *ability* icon (entry module), while app info uses
+		// the AppScope app icon; write the layered resources to both scopes.
+		for (const scope of ['app', 'entry']) {
+			media[scope] = media[scope] ?? {};
+			media[scope]['app_icon_background.png'] = { source: path.join(assetDir, 'app_icon_background.png') };
+			media[scope]['app_icon_foreground.png'] = { source: path.join(assetDir, 'app_icon_foreground.png') };
+			media[scope][LAYERED_ICON_FILE] = { content: layeredContent };
+		}
+		return mod;
+	});
+
+	config = withAppJson(config, (mod) => {
+		const app = mod.modResults.app;
+		if (!app || typeof app !== 'object' || Array.isArray(app)) {
+			throw new Error(`[joplin-harmony] ${area}: expected AppScope/app.json5 to contain an "app" object. expo-harmony changed its generated template. Update the plugin and re-run prebuild.`);
+		}
+		app.icon = '$media:app_icon_layered';
+		return mod;
+	});
+
+	config = withModuleJson(config, (mod) => {
+		const moduleJson = mod.modResults.module ?? mod.modResults;
+		const abilities = moduleJson?.abilities;
+		if (!Array.isArray(abilities)) {
+			throw new Error(`[joplin-harmony] ${area}: expected entry module.json5 to contain an "abilities" array. expo-harmony changed its generated template. Update the plugin and re-run prebuild.`);
+		}
+		for (const ability of abilities) {
+			if (ability && typeof ability === 'object' && typeof ability.icon === 'string') {
+				ability.icon = '$media:app_icon_layered';
+			}
+		}
+		return mod;
+	});
+
+	return config;
+}
+
 module.exports = function withJoplinHarmonyScaffold(config) {
 	config = applyBuildProfile(config);
 	config = applyPermissionReasons(config);
 	config = applyWebView(config);
 	config = applyBackButton(config);
 	config = applyFonts(config);
+	config = applyLayeredIcon(config);
 	return config;
 };

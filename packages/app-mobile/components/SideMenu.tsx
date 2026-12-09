@@ -61,9 +61,11 @@ const useStyles = ({ themeId, isLeftMenu, menuWidth, menuOpenFraction }: UseStyl
 						inputRange: [0, 1],
 						outputRange: [0, isLeftMenu ? menuWidth : -menuWidth],
 					}),
-					// The RN Animation docs suggests setting "perspective" while setting other transform styles:
-					// https://reactnative.dev/docs/animations#bear-in-mind
-				}, { perspective: 1000 }],
+					// NOTE: intentionally NO `perspective` here. A pure translateX is 2D;
+					// adding a 3D perspective makes RNOH (HarmonyOS) render the sliding
+					// edge as a diagonal "diamond" that sweeps across the status bar,
+					// breaking status-bar adaptation. A flat slide matches Android/iOS.
+				}],
 			},
 			contentWrapper: {
 				display: 'flex',

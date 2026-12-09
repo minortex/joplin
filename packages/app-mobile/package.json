@@ -23,7 +23,7 @@
     "test-ci": "node tools/runTestsConditionally.js",
     "test-ui-ios": "gulp uiTests",
     "watchInjectedJs": "gulp watchInjectedJs",
-    "postinstall": "jetify",
+    "postinstall": "jetify && node ./scripts/patch-expo-sqlite.mjs",
     "doctor:harmony": "expo-harmony doctor",
     "harmony:verify": "node scripts/harmony-verify.js",
     "harmony:smoke": "node scripts/harmony-smoke.js",
