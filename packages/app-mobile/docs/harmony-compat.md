@@ -2,6 +2,8 @@
 
 Tracks the versions that must move together, the patches we carry, and the
 native surface we still own. Update this file in the same PR as any upgrade.
+Per-file changes against upstream, with their removal conditions, are listed in
+`harmony-fork-changes.md`.
 
 ## Policy
 
