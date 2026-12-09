@@ -142,6 +142,7 @@ function applyFonts(config) {
 const STRINGS_FILE = 'resources/base/element/string.json';
 const PERMISSION_REASONS = {
 	joplin_permission_reason_location: '用于在笔记中保存创建位置',
+	joplin_permission_reason_microphone: '用于录制语音备忘录',
 };
 
 function applyPermissionReasons(config) {

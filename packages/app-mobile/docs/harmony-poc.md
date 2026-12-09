@@ -154,6 +154,22 @@ Android/iOS/web are unaffected.
   `expo-print`, used by the upstream 3.8 "share/print note" flow. Expo
   autolinking registers `ExpoPrintModule`, so no app-level override is needed;
   devices without the print framework reject with `ERR_PRINT_UNAVAILABLE`.
+- `packages/app-mobile/harmony-plugins/turbomodules/JoplinFileOpenerTurboModule.ets`
+  + `JoplinFileOpenerSpec.*` (new): starts the system viewer for note
+  attachments (`ohos.want.action.viewData`, app file URI, read-permission flag).
+  `commands/util/showResource.harmony.ts` replaces the default
+  `react-native-file-viewer` call (no HarmonyOS port) and falls back to the share
+  sheet when no ability can open the type.
+- `scripts/patch-react-native-fs.mjs` (new): the RNFS Harmony port decoded base64
+  writes and then converted them to UTF-8, so `appendFile()` corrupted binary
+  data at multi-byte boundaries. JEX export appends its tar through that call, so
+  exporting a library with non-ASCII notes produced an invalid `.jex` and
+  importing it failed with `Invalid tar header`. The postinstall patch writes the
+  decoded bytes as-is.
+- `scripts/patch-expo-audio.mjs` (new): the port aborts
+  `prepareToRecordAsync()` when `AVRecorder.setWillMuteWhenInterrupted()` is
+  rejected (`not permit in current state`), so recording never started. The
+  postinstall patch makes that optional call non-fatal.
 - `packages/app-mobile/utils/shareFile.ts`: on HarmonyOS the shared file URL is
   built as an app file URI (`file://<bundleName>/<path>`) instead of a bare
   sandbox path (`file://<path>`). The system share sheet drops records whose
@@ -276,6 +292,8 @@ npx expo-harmony run            # builds debug HAP, installs, starts Metro
 # or, if Metro is already running:
 npx expo-harmony run --no-bundler
 ```
+
+> **构建约束**：不要擅自清空缓存或生成目录（`harmony/`、`oh_modules`、`.ohpm`、构建产物等），必须先申请。优先用 `prebuild --no-clean` 复用现有工程，并尽可能基于现成的 `oh_modules` 做增量构建。注意 `expo-harmony prebuild`（不带 `--no-clean`）会先清空 `harmony/` 并删除 `oh_modules`，之后 `ohpm install` 可能因软件仓库不可用而无法恢复。
 
 ## Verification
 

@@ -3,6 +3,8 @@ import { _ } from '@joplin/lib/locale';
 import { CommandRuntimeProps } from '../types';
 import { Platform } from 'react-native';
 import pickDocument from '../../../../utils/pickDocument';
+import pickImageFile from '../../../../utils/pickImageFile';
+import { isHarmony } from '../../../../utils/platform';
 import { ImagePickerResponse, launchImageLibrary } from 'react-native-image-picker';
 import Logger from '@joplin/utils/Logger';
 import { msleep } from '@joplin/utils/time';
@@ -45,6 +47,13 @@ export const runtime = (props: CommandRuntimeProps): CommandRuntime => {
 		}
 	};
 	const attachPhoto = async () => {
+		if (isHarmony()) {
+			const file = await pickImageFile();
+			if (!file) return;
+			await props.attachFile(file, 'image');
+			return;
+		}
+
 		// the selection Limit should be specified. I think 200 is enough?
 		const response: ImagePickerResponse = await launchImageLibrary({
 			mediaType: 'mixed',
@@ -90,9 +99,9 @@ export const runtime = (props: CommandRuntimeProps): CommandRuntime => {
 			buttons.push({ text: _('Attach file'), id: AttachFileAction.AttachFile });
 			buttons.push({ text: _('Record audio'), id: AttachFileAction.RecordAudio });
 
-			// Disabled on Android because it doesn't work due to permission issues, but enabled on iOS
-			// because that's only way to browse photos from the camera roll.
-			if (Platform.OS === 'ios') buttons.push({ text: _('Attach photo'), id: AttachFileAction.AttachPhoto });
+			// Disabled on Android because it doesn't work due to permission issues. Enabled on iOS and
+			// HarmonyOS to browse photos from the system picker.
+			if (Platform.OS === 'ios' || isHarmony()) buttons.push({ text: _('Attach photo'), id: AttachFileAction.AttachPhoto });
 			buttons.push({ text: _('Take photo'), id: AttachFileAction.TakePhoto });
 
 			buttonId = await props.dialogs.showMenu(_('Choose an option'), buttons) as AttachFileAction;

@@ -8,6 +8,7 @@ In order to provide certain features, Joplin may need to connect to third-party 
 | -------- | ------------- | -------- | --- |
 | Auto-update | Joplin periodically connects to `objects.joplinusercontent.com` to check for new releases. | Enabled | Yes |
 | Geo-location | Joplin saves geo-location information in note properties when you create a note. For that it will connect to either `ipwho.is` or `geoplugin.net` | Enabled | Yes |
+| Geo-location (HarmonyOS) | When you record a note's location, the app asks the system location service for a coarse or precise location. The location is stored only in the note metadata on your device; it is not synced and is never shared with third parties. You can deny or disable location access at any time. | Enabled | Yes |
 | Synchronisation | Joplin supports synchronisation of your notes across multiple devices. If you choose to synchronise with a third-party, such as OneDrive, the notes will be sent to your OneDrive account, in which case the third-party privacy policy applies. | Disabled | Yes |
 | Wifi connection check | On mobile, Joplin checks for Wifi connectivity to give the option to synchronise data only when Wifi is enabled. | Enabled | No <sup>(1)</sup> |
 | Spellchecker dictionary | On Linux and Windows, the desktop application downloads the spellchecker dictionary from `redirector.gvt1.com`. | Enabled | Yes <sup>(2)</sup> |

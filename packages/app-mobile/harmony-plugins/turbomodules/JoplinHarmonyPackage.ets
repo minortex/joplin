@@ -22,6 +22,8 @@ import { RNGetRandomValuesTurboModule } from './RNGetRandomValuesTurboModule';
 import { JoplinCryptoTurboModule } from './JoplinCryptoTurboModule';
 import { JoplinRsaTurboModule } from './JoplinRsaTurboModule';
 import { JoplinWebDavTurboModule } from './JoplinWebDavTurboModule';
+import { JoplinFileOpenerTurboModule } from './JoplinFileOpenerTurboModule';
+import { JoplinPrivacyTurboModule } from './JoplinPrivacyTurboModule';
 
 export class JoplinHarmonyPackage extends RNOHPackage {
 	override getUITurboModuleFactoryByNameMap(): Map<string, (ctx: UITurboModuleContext) => UITurboModule | null> {
@@ -29,7 +31,9 @@ export class JoplinHarmonyPackage extends RNOHPackage {
 			.set(RNGetRandomValuesTurboModule.NAME, (ctx) => new RNGetRandomValuesTurboModule(ctx))
 			.set(JoplinCryptoTurboModule.NAME, (ctx) => new JoplinCryptoTurboModule(ctx))
 			.set(JoplinRsaTurboModule.NAME, (ctx) => new JoplinRsaTurboModule(ctx))
-			.set(JoplinWebDavTurboModule.NAME, (ctx) => new JoplinWebDavTurboModule(ctx));
+			.set(JoplinWebDavTurboModule.NAME, (ctx) => new JoplinWebDavTurboModule(ctx))
+			.set(JoplinFileOpenerTurboModule.NAME, (ctx) => new JoplinFileOpenerTurboModule(ctx))
+			.set(JoplinPrivacyTurboModule.NAME, (ctx) => new JoplinPrivacyTurboModule(ctx));
 	}
 
 	override getDebugName(): string {

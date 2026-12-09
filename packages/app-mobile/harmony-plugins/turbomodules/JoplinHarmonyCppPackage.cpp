@@ -8,6 +8,8 @@
 #include "JoplinCryptoSpec.h"
 #include "JoplinRsaSpec.h"
 #include "JoplinWebDavSpec.h"
+#include "JoplinFileOpenerSpec.h"
+#include "JoplinPrivacySpec.h"
 
 using namespace rnoh;
 using namespace facebook;
@@ -27,6 +29,10 @@ class JoplinHarmonyTurboModuleFactoryDelegate
       return std::make_shared<NativeJoplinRsaSpecJSI>(ctx, name);
     } else if (name == "JoplinWebDav") {
       return std::make_shared<NativeJoplinWebDavSpecJSI>(ctx, name);
+    } else if (name == "JoplinFileOpener") {
+      return std::make_shared<NativeJoplinFileOpenerSpecJSI>(ctx, name);
+    } else if (name == "JoplinPrivacy") {
+      return std::make_shared<NativeJoplinPrivacySpecJSI>(ctx, name);
     }
     return nullptr;
   }

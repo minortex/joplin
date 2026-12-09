@@ -53,6 +53,12 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 		[`${HARMONY_TURBOMODULES_DIR}/JoplinWebDavTurboModule.ets`]: {
 			source: path.join(__dirname, 'turbomodules', 'JoplinWebDavTurboModule.ets'),
 		},
+		[`${HARMONY_TURBOMODULES_DIR}/JoplinFileOpenerTurboModule.ets`]: {
+			source: path.join(__dirname, 'turbomodules', 'JoplinFileOpenerTurboModule.ets'),
+		},
+		[`${HARMONY_TURBOMODULES_DIR}/JoplinPrivacyTurboModule.ets`]: {
+			source: path.join(__dirname, 'turbomodules', 'JoplinPrivacyTurboModule.ets'),
+		},
 		// C++ half of the ArkTS TurboModules. RNOH only exposes the methods
 		// listed in a C++ `ArkTSTurboModule`'s `methodMap_`; the ArkTS class
 		// alone is not enough (the bridge reports "Couldn't find Turbo Module
@@ -80,6 +86,18 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 		},
 		[`${HARMONY_CPP_DIR}/JoplinWebDavSpec.cpp`]: {
 			source: path.join(__dirname, 'turbomodules', 'JoplinWebDavSpec.cpp'),
+		},
+		[`${HARMONY_CPP_DIR}/JoplinFileOpenerSpec.h`]: {
+			source: path.join(__dirname, 'turbomodules', 'JoplinFileOpenerSpec.h'),
+		},
+		[`${HARMONY_CPP_DIR}/JoplinFileOpenerSpec.cpp`]: {
+			source: path.join(__dirname, 'turbomodules', 'JoplinFileOpenerSpec.cpp'),
+		},
+		[`${HARMONY_CPP_DIR}/JoplinPrivacySpec.h`]: {
+			source: path.join(__dirname, 'turbomodules', 'JoplinPrivacySpec.h'),
+		},
+		[`${HARMONY_CPP_DIR}/JoplinPrivacySpec.cpp`]: {
+			source: path.join(__dirname, 'turbomodules', 'JoplinPrivacySpec.cpp'),
 		},
 		[`${HARMONY_CPP_DIR}/JoplinHarmonyCppPackage.h`]: {
 			source: path.join(__dirname, 'turbomodules', 'JoplinHarmonyCppPackage.h'),
@@ -150,22 +168,41 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 	// `react-native codegen-harmony` on every build, so the C++ sources live in
 	// `entry/src/main/cpp/joplin` and are compiled through an explicit CMake
 	// source list entry instead of the generated-dir glob.
+	const cmakeSources = [
+		'RNGetRandomValuesSpec.cpp',
+		'JoplinCryptoSpec.cpp',
+		'JoplinRsaSpec.cpp',
+		'JoplinWebDavSpec.cpp',
+		'JoplinFileOpenerSpec.cpp',
+		'JoplinPrivacySpec.cpp',
+		'JoplinHarmonyCppPackage.cpp',
+	];
+	const cmakeBlock = cmakeSources
+		.map(file => `  "\${CMAKE_CURRENT_SOURCE_DIR}/joplin/${file}"`)
+		.join('\n');
+
 	config = withCMakeLists(config, (mod) => {
 		const source = mod.modResults;
 		requireString(source, { file: CMAKE_FILE, plugin: PLUGIN });
-		if (source.includes('JoplinHarmonyCppPackage.cpp')) {
+		if (source.includes('JoplinPrivacySpec.cpp')) {
+			return mod;
+		}
+
+		// Replace a previously injected source list so existing generated
+		// projects pick up new modules instead of keeping the stale list.
+		const blockStart = source.indexOf('\n  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/RNGetRandomValuesSpec.cpp"');
+		const blockEnd = source.indexOf('JoplinHarmonyCppPackage.cpp', blockStart);
+		if (blockStart >= 0 && blockEnd >= 0) {
+			// Skip the closing quote after the last source file.
+			const afterEnd = blockEnd + 'JoplinHarmonyCppPackage.cpp'.length + 1;
+			mod.modResults = `${source.substring(0, blockStart)}\n${cmakeBlock}${source.substring(afterEnd)}`;
 			return mod;
 		}
 
 		mod.modResults = replaceOnce(
 			source,
 			CMAKE_ANCHOR,
-			`${CMAKE_ANCHOR}\n`
-			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/RNGetRandomValuesSpec.cpp"\n'
-			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/JoplinCryptoSpec.cpp"\n'
-			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/JoplinRsaSpec.cpp"\n'
-			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/JoplinWebDavSpec.cpp"\n'
-			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/JoplinHarmonyCppPackage.cpp"',
+			`${CMAKE_ANCHOR}\n${cmakeBlock}`,
 			{ file: CMAKE_FILE, plugin: PLUGIN },
 		);
 

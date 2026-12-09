@@ -14,6 +14,7 @@ import { Text } from 'react-native-paper';
 import time from '@joplin/lib/time';
 import { toFileExtension } from '@joplin/lib/mime-utils';
 import { formatMsToDurationCompat, msleep } from '@joplin/utils/time';
+import { isHarmony } from '../../utils/platform';
 
 const logger = Logger.create('AudioRecording');
 
@@ -81,7 +82,7 @@ const recordingToSaveData = async (recordingUri: string|null) => {
 		await (shim.fsDriver() as FsDriverWeb).createReadOnlyVirtualFile(path, file);
 		uri = path;
 	} else {
-		const extension = Platform.select({
+		const extension = isHarmony() ? recordingOptions.extension : Platform.select({
 			android: recordingOptions.android.extension,
 			ios: recordingOptions.ios.extension,
 			default: '',

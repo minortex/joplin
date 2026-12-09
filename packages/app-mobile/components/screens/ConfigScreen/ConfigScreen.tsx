@@ -4,6 +4,7 @@ import Setting, { AppType, SettingMetadataSection, SettingValueType } from '@jop
 import NavService from '@joplin/lib/services/NavService';
 import SearchEngine from '@joplin/lib/services/search/SearchEngine';
 import checkPermissions from '../../../utils/checkPermissions';
+import getPrivacyPolicyUrl from '../../../utils/privacyPolicy';
 import setIgnoreTlsErrors from '../../../utils/TlsUtils';
 import { reg } from '@joplin/lib/registry';
 import { State } from '@joplin/lib/reducer';
@@ -418,12 +419,16 @@ class ConfigScreenComponent extends BaseScreenComponent<ConfigScreenProps, Confi
 		};
 
 		const styleSheet = this.styles().styleSheet;
-		const addSettingLink = (key: string, title: string, target: string) => {
+		const addSettingLink = (key: string, title: string, target: string|(()=> Promise<string>)) => {
 			const component = (
 				<View key={key} style={styleSheet.settingContainer}>
 					<TouchableOpacity
 						onPress={() => {
-							void Linking.openURL(target);
+							const openLink = async () => {
+								const url = typeof target === 'string' ? target : await target();
+								await Linking.openURL(url);
+							};
+							void openLink();
 						}}
 						accessibilityRole='link'
 					>
@@ -634,7 +639,7 @@ class ConfigScreenComponent extends BaseScreenComponent<ConfigScreenProps, Confi
 
 			if (Platform.OS !== 'ios') addSettingLink('donate_link', _('Make a donation'), 'https://joplinapp.org/donate/');
 			addSettingLink('website_link', _('Joplin website'), 'https://joplinapp.org/');
-			addSettingLink('privacy_link', _('Privacy Policy'), 'https://joplinapp.org/privacy/');
+			addSettingLink('privacy_link', _('Privacy Policy'), getPrivacyPolicyUrl);
 			addSettingLink('license_link', _('Open-source licences'), 'https://raw.githubusercontent.com/laurent22/joplin/refs/heads/dev/readme/licenses.md');
 
 			const versionInfoText = getVersionInfoText(settings['plugins.states']);

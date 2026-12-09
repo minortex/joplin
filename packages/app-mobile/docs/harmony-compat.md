@@ -16,8 +16,9 @@ native surface we still own. Update this file in the same PR as any upgrade.
 - **Every carried patch needs an upstream issue and a removal condition.** A
   patch without both is a bug in this file.
 - **Keep the owned native surface as small as possible.** Only
-  `JoplinWebDav` (custom HTTP methods), `RNGetRandomValues` (the public port is
-  insecure) and the build scaffold are expected to remain self-owned long term.
+  `JoplinWebDav` (custom HTTP methods), `JoplinFileOpener` (system file viewer),
+  `RNGetRandomValues` (the public port is insecure) and the build scaffold are
+  expected to remain self-owned long term.
 
 ## Version matrix
 
@@ -72,6 +73,7 @@ As of 2026-12-04 (`harmony-poc`, merged upstream `dev`).
 | `JoplinCrypto` | `@joplin/lib` E2EE `Crypto` | `@hxa-rn/react-native-quick-crypto` (blocked, see ports table) |
 | `JoplinRsa` | `@joplin/lib` E2EE RSA | `@hxa-rn/react-native-quick-crypto` (blocked, see ports table) |
 | `JoplinWebDav` | `harmonyHttpRequest` shim | None: RNOH rejects `PROPFIND`/`MKCOL`/`MOVE` |
+| `JoplinFileOpener` | `react-native-file-viewer` | None: the port has no HarmonyOS implementation; opens via `ohos.want.action.viewData` |
 
 ## Build scaffold (stays self-owned)
 
