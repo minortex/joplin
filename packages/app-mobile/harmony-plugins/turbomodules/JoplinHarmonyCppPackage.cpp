@@ -8,6 +8,7 @@
 #include "RNCNetInfoSpec.h"
 #include "RNCGeolocationSpec.h"
 #include "RNGetRandomValuesSpec.h"
+#include "JoplinDocumentPickerSpec.h"
 
 using namespace rnoh;
 using namespace facebook;
@@ -27,6 +28,8 @@ class JoplinHarmonyTurboModuleFactoryDelegate
       return std::make_shared<NativeRNCGeolocationSpecJSI>(ctx, name);
     } else if (name == "RNGetRandomValues") {
       return std::make_shared<NativeRNGetRandomValuesSpecJSI>(ctx, name);
+    } else if (name == "JoplinDocumentPicker") {
+      return std::make_shared<NativeJoplinDocumentPickerSpecJSI>(ctx, name);
     }
     return nullptr;
   }

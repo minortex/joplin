@@ -44,6 +44,9 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 			[`${HARMONY_TURBOMODULES_DIR}/RNGetRandomValuesTurboModule.ets`]: {
 				source: path.join(__dirname, 'turbomodules', 'RNGetRandomValuesTurboModule.ets'),
 			},
+			[`${HARMONY_TURBOMODULES_DIR}/JoplinDocumentPickerTurboModule.ets`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinDocumentPickerTurboModule.ets'),
+			},
 			// C++ half of the ArkTS TurboModules. RNOH only exposes the methods
 			// listed in a C++ `ArkTSTurboModule`'s `methodMap_`; the ArkTS class
 			// alone is not enough (the bridge reports "Couldn't find Turbo Module
@@ -71,6 +74,12 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 			},
 			[`${HARMONY_CPP_DIR}/RNGetRandomValuesSpec.cpp`]: {
 				source: path.join(__dirname, 'turbomodules', 'RNGetRandomValuesSpec.cpp'),
+			},
+			[`${HARMONY_CPP_DIR}/JoplinDocumentPickerSpec.h`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinDocumentPickerSpec.h'),
+			},
+			[`${HARMONY_CPP_DIR}/JoplinDocumentPickerSpec.cpp`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinDocumentPickerSpec.cpp'),
 			},
 			[`${HARMONY_CPP_DIR}/JoplinHarmonyCppPackage.h`]: {
 				source: path.join(__dirname, 'turbomodules', 'JoplinHarmonyCppPackage.h'),
@@ -142,6 +151,7 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/RNCNetInfoSpec.cpp"\n'
 			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/RNCGeolocationSpec.cpp"\n'
 			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/RNGetRandomValuesSpec.cpp"\n'
+			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/JoplinDocumentPickerSpec.cpp"\n'
 			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/JoplinHarmonyCppPackage.cpp"',
 		);
 

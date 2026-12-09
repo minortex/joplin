@@ -263,14 +263,21 @@ export default class FsDriverRN extends FsDriverBase {
 		throw new Error('Not implemented: appendFileSync');
 	}
 
-	// Requires that the file already exists.
-	// TODO: Update for compatibility with fs-driver-node's appendFile (which does not
-	//       require that the file exists).
+	// RNFS and RNFetchBlob require an existing file. HarmonyOS creates it first
+	// to match fs-driver-node's appendFile, which creates the file when missing.
 	public async appendFile(path: string, content: string, rawEncoding = 'base64') {
 		const encoding = normalizeEncoding(rawEncoding);
 
 		if (isScopedUri(path)) {
 			await this.appendSafFile_(path, content, encoding);
+		} else if (isHarmony()) {
+			// The HarmonyOS RNFS implementation opens with APPEND only, so it
+			// fails when the file does not exist yet.
+			if (await RNFS.exists(path)) {
+				await RNFS.appendFile(path, content, encoding);
+			} else {
+				await RNFS.writeFile(path, content, encoding);
+			}
 		} else if (encoding === SupportedEncoding.Utf8) {
 			// RNFS base64-encodes UTF-8 text before passing it to native code. RNFetchBlob accepts it directly.
 			await getRNFetchBlob().fs.appendFile(path, content, encoding);

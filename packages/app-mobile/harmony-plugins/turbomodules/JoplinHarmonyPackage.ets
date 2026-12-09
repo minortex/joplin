@@ -22,6 +22,7 @@ import { RNCClipboardTurboModule } from './RNCClipboardTurboModule';
 import { RNCNetInfoTurboModule } from './RNCNetInfoTurboModule';
 import { RNCGeolocationTurboModule } from './RNCGeolocationTurboModule';
 import { RNGetRandomValuesTurboModule } from './RNGetRandomValuesTurboModule';
+import { JoplinDocumentPickerTurboModule } from './JoplinDocumentPickerTurboModule';
 
 export class JoplinHarmonyPackage extends RNOHPackage {
 	override getUITurboModuleFactoryByNameMap(): Map<string, (ctx: UITurboModuleContext) => UITurboModule | null> {
@@ -29,7 +30,8 @@ export class JoplinHarmonyPackage extends RNOHPackage {
 			.set(RNCClipboardTurboModule.NAME, (ctx) => new RNCClipboardTurboModule(ctx))
 			.set(RNCNetInfoTurboModule.NAME, (ctx) => new RNCNetInfoTurboModule(ctx))
 			.set(RNCGeolocationTurboModule.NAME, (ctx) => new RNCGeolocationTurboModule(ctx))
-			.set(RNGetRandomValuesTurboModule.NAME, (ctx) => new RNGetRandomValuesTurboModule(ctx));
+			.set(RNGetRandomValuesTurboModule.NAME, (ctx) => new RNGetRandomValuesTurboModule(ctx))
+			.set(JoplinDocumentPickerTurboModule.NAME, (ctx) => new JoplinDocumentPickerTurboModule(ctx));
 	}
 
 	override getDebugName(): string {

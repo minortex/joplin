@@ -94,7 +94,28 @@ Android/iOS/web are unaffected.
   `RNCClipboard` (`@react-native-clipboard/clipboard`), `RNCNetInfo`
   (`@react-native-community/netinfo`), `RNCGeolocation`
   (`@react-native-community/geolocation`), and `RNGetRandomValues`
-  (`react-native-get-random-values`).
+  (`react-native-get-random-values`). The same plugin also injects
+  `JoplinDocumentPicker`, a Joplin-owned TurboModule backed by
+  `@ohos.file.picker` (see `pickDocument.harmony.ts` below).
+- `packages/app-mobile/utils/pickDocument.harmony.ts` (new): Metro resolves this
+  over `pickDocument.ts` on HarmonyOS. The default module uses
+  `@react-native-documents/picker`, which has no RNOH support (`pick()` throws
+  "Cannot read property 'allFiles' of undefined" and its TurboModule is never
+  registered). The replacement calls the `JoplinDocumentPicker` TurboModule,
+  which opens the system document picker and copies each selection into the app
+  cache directory so the JS filesystem layer can read it.
+- `packages/app-mobile/utils/shareFile.ts`: on HarmonyOS the shared file URL is
+  built as an app file URI (`file://<bundleName>/<path>`) instead of a bare
+  sandbox path (`file://<path>`). The system share sheet drops records whose
+  `uri` is not an app file URI (`getShareData error Parse data failed`,
+  `uris not permissioned`), so exports were silently cancelled. The
+  platform-specific `shareFile.harmony.ts` stub was removed and the real
+  `react-native-share` implementation is used via
+  `@react-native-ohos/react-native-share`.
+- `packages/app-mobile/utils/fs-driver/fs-driver-rn.ts`: `appendFile` creates the
+  file when it does not exist. The HarmonyOS RNFS `appendFile` opens with
+  `APPEND` only (no `CREATE`), so the first `tarCreate` write of a `.jex` export
+  failed with "No such file or directory".
 - `packages/app-mobile/package.json` (`expo.autolinking.harmony.modules`): the
   HarmonyOS `@react-native-ohos/react-native-safe-area-context` package ships its
   HAR but omits the `harmony.autolinking` metadata block that RNOH autolinking
@@ -103,6 +124,36 @@ Android/iOS/web are unaffected.
   `SafeAreaProvider` never receives insets and renders `null`, blanking the whole
   UI. The sidecar entry registers `SafeAreaViewPackage` (ArkTS) plus the paired
   C++ package so autolinking picks the HAR up.
+- `packages/app-mobile/harmony-plugins/withJoplinHarmonyFonts.js` (new): config
+  plugin that copies the icon `.ttf` files used by Joplin into
+  `rawfile/fonts/` (via `withRawfile`) and injects them into the generated
+  `PackageProvider.ets`'s `fontResourceByFontFamily` (via
+  `withArkTSPackageProvider`). `@react-native-vector-icons/*` has no HarmonyOS
+  support: on HarmonyOS its components set `fontFamily` to the font's PostScript
+  name (`FontAwesome5Free-Solid`, `Ionicons`, `MaterialDesignIcons`, ...), and
+  RNOH never registers those families, so every icon rendered as a tofu box.
+- `packages/app-mobile/harmony-plugins/withJoplinHarmonyWebView.js` (new):
+  config plugin that injects
+  `WebCookieManager.setLazyInitializeWebEngine(true)` at the start of the
+  generated `EntryAbility.onCreate` (via `withEntryAbility`). Without it, RNOH's
+  networking layer (which reads cookies on every request because RN's
+  `XMLHttpRequest` defaults `withCredentials` to `true`) initialises the ArkWeb
+  engine during startup on a worker thread. The note WebView is created later on
+  the UI thread, where `CreateNWeb` then sees CEF as already initialised and
+  fails (`CreateNWeb: fail to create nweb instance` /
+  `NWebImpl::InitWebEngine, isReady:0`), leaving the note body blank. The lazy
+  flag defers the engine init to the first `<Web>` component.
+- `packages/app-mobile/harmony-plugins/withJoplinHarmonyBackButton.js` (new):
+  config plugin that adds an `onBackPress()` method to the generated
+  `pages/Index.ets` (`@Entry` page, via `withIndexPage`) that calls
+  `RNOHCoreContext.dispatchBackPress()` and returns `true`. RNOH's `RNAbility`
+  never forwards the HarmonyOS back gesture/button to JS, so without this the
+  back press bypassed RN entirely: Joplin's JS `BackButtonService` (which closes
+  the side menu, pops navigation, or exits at the root) never ran, and the
+  ability was moved straight to the background. The `@Entry` page's
+  `onBackPress` is the hook RNOH expects; `UIAbility.onBackPressed()` is not
+  (returning `true` there only moves the ability to the background instead of
+  consuming the back press).
 - `packages/app-mobile/babel.config.js`: disables Babel runtime externalization
   for Metro script sources so the injected `expo/virtual/streams.js` prelude
   doesn't `require` before Metro's module system exists.
@@ -189,18 +240,33 @@ npx expo-harmony run --no-bundler
 
 ## Verification
 
-- `yarn tsc` and `yarn test` pass in `packages/app-mobile`.
-- `npx expo-harmony doctor` reports the POC's dependencies as supported.
-- The app launches, and the "Harmony POC" notebook with three notes appears.
-- The main screen renders (not blank): the SideMenu, header, and note list draw,
-  and `hilog` shows `RNCSafeAreaProvider` mounts with real
-  `initialWindowMetrics` (top/bottom insets).
-- Opening "Markdown rendering checklist" renders headings, lists, and the code
-  block.
-- On the emulator, startup completes (`Application initialized`) and all
-  `buildStartupTasks/*` tasks finish; the four injected TurboModules register
+All four acceptance criteria above were verified on the HarmonyOS emulator
+(x86_64) with `hdc`/`hilog` and screenshots:
+
+- Launches without a red box or crash; startup completes
+  (`Application initialized`) and all `buildStartupTasks/*` tasks finish. The
+  four injected TurboModules register
   (`Creating Turbo Module: RNCClipboard/RNCNetInfo/RNCGeolocation/RNGetRandomValues`)
   without the `TurboModuleRegistry.getEnforcing` crash.
+- The "Harmony POC" notebook with three seed notes appears, and the main screen
+  renders (not blank): the SideMenu, header, and note list draw, and `hilog`
+  shows `RNCSafeAreaProvider` mounts with real `initialWindowMetrics`.
+- Opening a note renders its Markdown body (headings, lists, code block,
+  blockquote, checkboxes): `hilog` shows `CreateNWeb ... successfully` and the
+  renderer logs `Render complete.`.
+- Icon fonts render (FontAwesome5/Ionicons/MaterialDesignIcons); `hilog` shows
+  `RegisterTypeface ... Font Awesome 5 Free / Ionicons / Material Design Icons`.
+- The HarmonyOS back gesture/button is forwarded to RN's `BackHandler`, so it
+  closes the side menu / pops navigation instead of quitting the app directly.
+- "Export all notes as JEX" writes the archive and opens the system share sheet
+  (the file lands in the device Downloads folder); "Import" opens the system
+  document picker, copies the selected file into the sandbox, and imports it.
+
+Static checks:
+
+- `yarn tsc` and `yarn test` pass in `packages/app-mobile`.
+- `npx expo-harmony doctor` reports the POC's dependencies as supported.
+- `npx expo-harmony prebuild --check` reports the CNG output as up to date.
 
 ## Known gaps / follow-ups
 

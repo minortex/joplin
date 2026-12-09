@@ -13,6 +13,9 @@
     "@react-native-community/datetimepicker",
     "expo-audio",
     "./harmony-plugins/withJoplinHarmonyTurboModules",
+    "./harmony-plugins/withJoplinHarmonyFonts",
+    "./harmony-plugins/withJoplinHarmonyWebView",
+    "./harmony-plugins/withJoplinHarmonyBackButton",
     "@expo-harmony/prebuild-config",
     [
       "@expo-harmony/expo-build-properties",
