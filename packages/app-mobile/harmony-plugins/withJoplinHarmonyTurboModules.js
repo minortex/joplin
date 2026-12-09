@@ -47,6 +47,18 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 			[`${HARMONY_TURBOMODULES_DIR}/JoplinDocumentPickerTurboModule.ets`]: {
 				source: path.join(__dirname, 'turbomodules', 'JoplinDocumentPickerTurboModule.ets'),
 			},
+			[`${HARMONY_TURBOMODULES_DIR}/JoplinCryptoTurboModule.ets`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinCryptoTurboModule.ets'),
+			},
+			[`${HARMONY_TURBOMODULES_DIR}/JoplinRsaTurboModule.ets`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinRsaTurboModule.ets'),
+			},
+			[`${HARMONY_TURBOMODULES_DIR}/JoplinWebDavTurboModule.ets`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinWebDavTurboModule.ets'),
+			},
+			[`${HARMONY_TURBOMODULES_DIR}/JoplinPermissionsTurboModule.ets`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinPermissionsTurboModule.ets'),
+			},
 			// C++ half of the ArkTS TurboModules. RNOH only exposes the methods
 			// listed in a C++ `ArkTSTurboModule`'s `methodMap_`; the ArkTS class
 			// alone is not enough (the bridge reports "Couldn't find Turbo Module
@@ -80,6 +92,30 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 			},
 			[`${HARMONY_CPP_DIR}/JoplinDocumentPickerSpec.cpp`]: {
 				source: path.join(__dirname, 'turbomodules', 'JoplinDocumentPickerSpec.cpp'),
+			},
+			[`${HARMONY_CPP_DIR}/JoplinCryptoSpec.h`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinCryptoSpec.h'),
+			},
+			[`${HARMONY_CPP_DIR}/JoplinCryptoSpec.cpp`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinCryptoSpec.cpp'),
+			},
+			[`${HARMONY_CPP_DIR}/JoplinRsaSpec.h`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinRsaSpec.h'),
+			},
+			[`${HARMONY_CPP_DIR}/JoplinRsaSpec.cpp`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinRsaSpec.cpp'),
+			},
+			[`${HARMONY_CPP_DIR}/JoplinWebDavSpec.h`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinWebDavSpec.h'),
+			},
+			[`${HARMONY_CPP_DIR}/JoplinWebDavSpec.cpp`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinWebDavSpec.cpp'),
+			},
+			[`${HARMONY_CPP_DIR}/JoplinPermissionsSpec.h`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinPermissionsSpec.h'),
+			},
+			[`${HARMONY_CPP_DIR}/JoplinPermissionsSpec.cpp`]: {
+				source: path.join(__dirname, 'turbomodules', 'JoplinPermissionsSpec.cpp'),
 			},
 			[`${HARMONY_CPP_DIR}/JoplinHarmonyCppPackage.h`]: {
 				source: path.join(__dirname, 'turbomodules', 'JoplinHarmonyCppPackage.h'),
@@ -152,6 +188,10 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/RNCGeolocationSpec.cpp"\n'
 			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/RNGetRandomValuesSpec.cpp"\n'
 			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/JoplinDocumentPickerSpec.cpp"\n'
+			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/JoplinCryptoSpec.cpp"\n'
+			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/JoplinRsaSpec.cpp"\n'
+			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/JoplinWebDavSpec.cpp"\n'
+			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/JoplinPermissionsSpec.cpp"\n'
 			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/JoplinHarmonyCppPackage.cpp"',
 		);
 

@@ -8,10 +8,81 @@ import { reloadAppAsync } from 'expo';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import { isHarmony, mobilePlatformFromPlatformOs } from '../platform';
 import RnVersionInfo from '../rnVersionInfo';
+import { Buffer } from 'buffer';
+import { TurboModuleRegistry } from 'react-native';
+import { FetchOptions } from '@joplin/lib/shim';
 
 // rn-fetch-blob has no HarmonyOS (RNOH) implementation, so it's required
 // lazily. On HarmonyOS the code paths below fall back to RNFS instead.
 const getRNFetchBlob = (): typeof import('rn-fetch-blob').default => require('rn-fetch-blob').default;
+
+interface JoplinWebDavModule {
+	request(request: { method: string; url: string; headers: Record<string, string>; body: string }): Promise<string>;
+}
+
+const getJoplinWebDav = (): JoplinWebDavModule => {
+	return TurboModuleRegistry.get('JoplinWebDav') as unknown as JoplinWebDavModule;
+};
+
+// WebDAV extension methods (PROPFIND/MKCOL/MOVE) aren't supported by RN's
+// networking layer, so on HarmonyOS they're sent through the JoplinWebDav
+// TurboModule. Returns a fetch Response-like object.
+const harmonyWebDavRequest = async (url: string, options: FetchOptions) => {
+	const response = JSON.parse(await getJoplinWebDav().request({
+		method: options.method ?? 'GET',
+		url,
+		headers: options.headers ?? {},
+		body: options.body ?? '',
+	})) as { status: number; headers: Record<string, string>; body: string };
+
+	return {
+		ok: response.status >= 200 && response.status < 300,
+		status: response.status,
+		statusText: '',
+		headers: response.headers,
+		text: async () => response.body,
+		json: async () => JSON.parse(response.body),
+	} as unknown as Response;
+};
+
+type BinaryResponse = {
+	status: number;
+	headers: Record<string, string>;
+	data: ArrayBuffer;
+};
+
+// rn-fetch-blob has no HarmonyOS (RNOH) implementation, so blob/binary
+// transfers go through React Native's XMLHttpRequest instead. RNOH's network
+// layer only accepts string or ArrayBuffer request bodies (no {uri} streaming),
+// so file uploads are read into memory and sent as an ArrayBuffer.
+const harmonyHttpRequest = (
+	method: string, url: string, headers: Record<string, string>, body: ArrayBuffer|null, responseType: 'arraybuffer'|'text',
+): Promise<BinaryResponse> => {
+	return new Promise((resolve, reject) => {
+		const xhr = new XMLHttpRequest();
+		xhr.open(method, url, true);
+		xhr.responseType = responseType;
+		for (const [key, value] of Object.entries(headers)) {
+			xhr.setRequestHeader(key, value);
+		}
+		xhr.onload = () => {
+			const responseHeaders: Record<string, string> = {};
+			for (const line of (xhr.getAllResponseHeaders() || '').trim().split(/[\r\n]+/)) {
+				const separator = line.indexOf(':');
+				if (separator < 0) continue;
+				responseHeaders[line.substring(0, separator).trim().toLowerCase()] = line.substring(separator + 1).trim();
+			}
+			resolve({
+				status: xhr.status,
+				headers: responseHeaders,
+				data: responseType === 'arraybuffer' ? xhr.response as ArrayBuffer : Buffer.from(xhr.responseText ?? '', 'utf8'),
+			});
+		};
+		xhr.onerror = () => reject(new Error(`Network request failed: ${method} ${url}`));
+		xhr.ontimeout = () => reject(new Error(`Network request timed out: ${method} ${url}`));
+		xhr.send(body ?? null);
+	});
+};
 
 export default function shimInit() {
 	shim.Geolocation = GeolocationReact;
@@ -24,14 +95,18 @@ export default function shimInit() {
 	};
 
 	// react-native-quick-crypto / react-native-nitro-modules have no HarmonyOS
-	// (RNOH) implementation. HarmonyOS skips E2EE entirely (see
-	// buildStartupTasks.ts), so shim.crypto stays at its null default there;
-	// every other platform loads the E2EE crypto stack.
-	if (!isHarmony()) {
-		shim.crypto = require('../../services/e2ee/crypto').default;
-	}
+	// (RNOH) implementation. HarmonyOS uses a crypto backend built on the system
+	// crypto framework instead (services/e2ee/crypto.harmony.ts); every other
+	// platform loads the quick-crypto based E2EE stack.
+	shim.crypto = isHarmony()
+		? require('../../services/e2ee/crypto.harmony').default
+		: require('../../services/e2ee/crypto').default;
 
 	shim.randomBytes = async (count: number) => {
+		if (isHarmony()) {
+			const harmonyCrypto = require('../../services/e2ee/crypto.harmony').default;
+			return [...await harmonyCrypto.randomBytes(count)];
+		}
 		const { randomBytes } = require('react-native-quick-crypto');
 		return new Promise<number[]>((resolve, reject) => {
 			randomBytes(count, (error: Error|null, buffer: Uint8Array) => {
@@ -116,6 +191,19 @@ export default function shimInit() {
 		delete options.path;
 		delete options.overwrite;
 
+		if (isHarmony()) {
+			const response = await harmonyHttpRequest(method, url, headers, null, 'arraybuffer');
+			await shim.fsDriver().writeFile(localFilePath, Buffer.from(response.data).toString('base64'), 'base64');
+			return {
+				ok: response.status < 400,
+				path: localFilePath,
+				status: response.status,
+				headers: response.headers,
+				text: () => '',
+				json: () => {},
+			};
+		}
+
 		const doFetchBlob = () => {
 			type Method = 'POST' | 'GET' | 'DELETE' | 'PUT';
 			return getRNFetchBlob().config({
@@ -154,6 +242,23 @@ export default function shimInit() {
 
 		const headers = options.headers ? options.headers : {};
 		const method = options.method ? options.method : 'POST';
+
+		if (isHarmony()) {
+			// Content-Type defaults to the file type; WebDAV only cares about the bytes.
+			if (!headers['Content-Type']) headers['Content-Type'] = 'application/octet-stream';
+			const content = Buffer.from(await shim.fsDriver().readFile(options.path, 'base64'), 'base64');
+			const body = content.buffer.slice(content.byteOffset, content.byteOffset + content.byteLength);
+			const response = await harmonyHttpRequest(method, url, headers, body, 'text');
+			const responseText = Buffer.from(response.data).toString('utf8');
+			return {
+				ok: response.status < 400,
+				data: responseText,
+				text: () => responseText,
+				json: () => JSON.parse(responseText),
+				status: response.status,
+				headers: response.headers,
+			};
+		}
 
 		try {
 			const response = await getRNFetchBlob().config({
@@ -213,4 +318,21 @@ export default function shimInit() {
 	};
 
 	shimInitShared();
+
+	if (isHarmony()) {
+		// RNOH's NetworkingTurboModule only supports the RFC-standard HTTP
+		// methods, so WebDAV's extension methods (PROPFIND/MKCOL/MOVE) can't go
+		// through the normal `fetch`. Route them through the JoplinWebDav
+		// TurboModule, which uses @ohos.net.http's customMethod. Standard
+		// methods keep using the RN fetch set up by shimInitShared().
+		const rnFetch = shim.fetch;
+		shim.fetch = async (url, options = null) => {
+			options = options ?? {};
+			const method = (options.method ?? 'GET').toUpperCase();
+			if (['PROPFIND', 'MKCOL', 'MOVE'].includes(method)) {
+				return harmonyWebDavRequest(url, options as FetchOptions);
+			}
+			return rnFetch(url, options as FetchOptions);
+		};
+	}
 }

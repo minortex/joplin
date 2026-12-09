@@ -23,6 +23,10 @@ import { RNCNetInfoTurboModule } from './RNCNetInfoTurboModule';
 import { RNCGeolocationTurboModule } from './RNCGeolocationTurboModule';
 import { RNGetRandomValuesTurboModule } from './RNGetRandomValuesTurboModule';
 import { JoplinDocumentPickerTurboModule } from './JoplinDocumentPickerTurboModule';
+import { JoplinCryptoTurboModule } from './JoplinCryptoTurboModule';
+import { JoplinRsaTurboModule } from './JoplinRsaTurboModule';
+import { JoplinWebDavTurboModule } from './JoplinWebDavTurboModule';
+import { JoplinPermissionsTurboModule } from './JoplinPermissionsTurboModule';
 
 export class JoplinHarmonyPackage extends RNOHPackage {
 	override getUITurboModuleFactoryByNameMap(): Map<string, (ctx: UITurboModuleContext) => UITurboModule | null> {
@@ -31,7 +35,11 @@ export class JoplinHarmonyPackage extends RNOHPackage {
 			.set(RNCNetInfoTurboModule.NAME, (ctx) => new RNCNetInfoTurboModule(ctx))
 			.set(RNCGeolocationTurboModule.NAME, (ctx) => new RNCGeolocationTurboModule(ctx))
 			.set(RNGetRandomValuesTurboModule.NAME, (ctx) => new RNGetRandomValuesTurboModule(ctx))
-			.set(JoplinDocumentPickerTurboModule.NAME, (ctx) => new JoplinDocumentPickerTurboModule(ctx));
+			.set(JoplinDocumentPickerTurboModule.NAME, (ctx) => new JoplinDocumentPickerTurboModule(ctx))
+			.set(JoplinCryptoTurboModule.NAME, (ctx) => new JoplinCryptoTurboModule(ctx))
+			.set(JoplinRsaTurboModule.NAME, (ctx) => new JoplinRsaTurboModule(ctx))
+			.set(JoplinWebDavTurboModule.NAME, (ctx) => new JoplinWebDavTurboModule(ctx))
+			.set(JoplinPermissionsTurboModule.NAME, (ctx) => new JoplinPermissionsTurboModule(ctx));
 	}
 
 	override getDebugName(): string {

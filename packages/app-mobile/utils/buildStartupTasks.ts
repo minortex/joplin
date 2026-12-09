@@ -337,13 +337,14 @@ const buildStartupTasks = (
 		KeymapService.instance().initialize();
 	});
 	addTask('buildStartupTasks/set up E2EE', async () => {
-		// react-native-quick-crypto (Nitro modules) and react-native-rsa-native
-		// have no HarmonyOS (RNOH) implementation, so the E2EE stack cannot be
-		// initialised there. The POC doesn't exercise E2EE; skipping this task
-		// keeps the rest of startup working. See docs/harmony-poc.md.
-		if (isHarmony()) return;
-
-		const RSA = require('../services/e2ee/RSA.react-native').default;
+		// On HarmonyOS, react-native-quick-crypto (Nitro) and
+		// react-native-rsa-native have no implementation, so the RSA provider
+		// and the AES backend both come from the system crypto framework
+		// (services/e2ee/RSA.harmony.ts / crypto.harmony.ts). See
+		// docs/harmony-poc.md.
+		const RSA = isHarmony()
+			? require('../services/e2ee/RSA.harmony').default
+			: require('../services/e2ee/RSA.react-native').default;
 		setRSA(RSA);
 
 		EncryptionService.fsDriver_ = shim.fsDriver();
@@ -380,10 +381,6 @@ const buildStartupTasks = (
 		eventManager.on(EventName.NoteLockSessionChange, noteLockSessionChangeListener_);
 	});
 	addTask('buildStartupTasks/set up sharing', async () => {
-		// ShareService depends on EncryptionService, whose constructor loads the
-		// E2EE crypto stack (react-native-quick-crypto / Nitro) that has no
-		// HarmonyOS implementation. The POC doesn't use sharing; skip it there.
-		if (isHarmony()) return;
 		await ShareService.instance().initialize(store, EncryptionService.instance());
 	});
 	addTask('buildStartupTasks/migrate PPK', async () => {
@@ -519,11 +516,7 @@ const buildStartupTasks = (
 				// might change the notifications.
 				void AlarmService.updateAllNotifications();
 
-				// The decryption worker needs the E2EE crypto stack, which has no
-				// HarmonyOS (RNOH) implementation, so it is not set up there.
-				if (!isHarmony()) {
-					void DecryptionWorker.instance().scheduleStart();
-				}
+				void DecryptionWorker.instance().scheduleStart();
 
 				// Collect revisions more frequently on mobile because it doesn't auto-save
 				// and it cannot collect anything when the app is not active.
@@ -576,9 +569,6 @@ const buildStartupTasks = (
 		// just print some messages in the console.
 		// ----------------------------------------------------------------------------
 		if (mobileConfig.runStartupTests()) {
-			// These exercise the E2EE native stack, which has no HarmonyOS
-			// (RNOH) implementation. Skip them there.
-			if (isHarmony()) return;
 			const { runIntegrationTests: runRsaIntegrationTests } = require('@joplin/lib/services/e2ee/ppk/ppkTestUtils');
 			const { runIntegrationTests: runCryptoIntegrationTests } = require('@joplin/lib/services/e2ee/cryptoTestUtils');
 			await runRsaIntegrationTests();

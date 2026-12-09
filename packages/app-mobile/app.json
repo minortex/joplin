@@ -16,6 +16,7 @@
     "./harmony-plugins/withJoplinHarmonyFonts",
     "./harmony-plugins/withJoplinHarmonyWebView",
     "./harmony-plugins/withJoplinHarmonyBackButton",
+    "./harmony-plugins/withJoplinHarmonyPermissions",
     "@expo-harmony/prebuild-config",
     [
       "@expo-harmony/expo-build-properties",
@@ -30,6 +31,28 @@
   "harmony": {
     "bundleName": "net.cozic.joplin",
     "label": "Joplin",
-    "versionCode": 1
+    "versionCode": 1,
+    "permissions": [
+      {
+        "name": "ohos.permission.APPROXIMATELY_LOCATION",
+        "reason": "$string:joplin_permission_reason_location",
+        "usedScene": {
+          "abilities": [
+            "EntryAbility"
+          ],
+          "when": "inuse"
+        }
+      },
+      {
+        "name": "ohos.permission.LOCATION",
+        "reason": "$string:joplin_permission_reason_location",
+        "usedScene": {
+          "abilities": [
+            "EntryAbility"
+          ],
+          "when": "inuse"
+        }
+      }
+    ]
   }
 }

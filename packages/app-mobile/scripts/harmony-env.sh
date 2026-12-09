@@ -13,7 +13,7 @@
 #   scripts/harmony-env.sh <cmd> [args]  # run <cmd> with the environment
 #
 # Configure the SDK location with HARMONY_CLT (defaults to the repo's
-# ../command-line-tools, i.e. a sibling of the joplin checkout).
+# ../clt26/command-line-tools, i.e. a sibling of the joplin checkout).
 
 set -euo pipefail
 
@@ -21,7 +21,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 app_dir="$(cd "${script_dir}/.." && pwd)"
 repo_dir="$(cd "${app_dir}/../.." && pwd)"
 
-HARMONY_CLT="${HARMONY_CLT:-${repo_dir}/../command-line-tools}"
+HARMONY_CLT="${HARMONY_CLT:-${repo_dir}/../clt26/command-line-tools}"
 
 if [ ! -d "${HARMONY_CLT}/sdk" ]; then
 	echo "HarmonyOS command-line-tools not found at ${HARMONY_CLT}." >&2

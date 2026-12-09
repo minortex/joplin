@@ -4,7 +4,7 @@ import Setting from '@joplin/lib/models/Setting';
 import shim from '@joplin/lib/shim';
 import UndoRedoService from '@joplin/lib/services/UndoRedoService';
 import NoteBodyViewer from '../../NoteBodyViewer/NoteBodyViewer';
-import checkPermissions from '../../../utils/checkPermissions';
+import checkPermissions, { NEVER_ASK_AGAIN } from '../../../utils/checkPermissions';
 import NoteEditor from '../../NoteEditor/NoteEditor';
 import { EditorControl } from '../../NoteEditor/types';
 import * as React from 'react';
@@ -20,7 +20,6 @@ import Folder from '@joplin/lib/models/Folder';
 import Clipboard from '@react-native-clipboard/clipboard';
 const md5 = require('md5');
 import BackButtonService from '../../../services/BackButtonService';
-import { isHarmony } from '../../../utils/platform';
 import NavService, { OnNavigateCallback as OnNavigateCallback } from '@joplin/lib/services/NavService';
 import { ModelType } from '@joplin/lib/BaseModel';
 import { fileExtension, friendlySafeFilename, safeFileExtension } from '@joplin/lib/path-utils';
@@ -621,11 +620,11 @@ class NoteScreenComponent extends BaseScreenComponent<ComponentProps, State> imp
 
 	public async requestGeoLocationPermissions() {
 		if (!Setting.value('trackLocation')) return;
-		// HarmonyOS (RNOH) has no PermissionsAndroid module, so the permission
-		// request below would crash on undefined. The POC doesn't use location.
-		if (Platform.OS === 'web' || isHarmony()) return;
+		// On HarmonyOS the request goes through the JoplinPermissions TurboModule
+		// (see utils/checkPermissions.ts); the system prompts the user then.
+		if (Platform.OS === 'web') return;
 
-		const response = await checkPermissions(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION, {
+		const response = await checkPermissions('android.permission.ACCESS_FINE_LOCATION', {
 			onRequestConfirmation: async () => {
 				const yesIndex = 0;
 				const result = await shim.showMessageBox(
@@ -643,7 +642,7 @@ class NoteScreenComponent extends BaseScreenComponent<ComponentProps, State> imp
 		// If the user simply pressed "Deny", we don't automatically switch it off because they might accept
 		// once we show the rationale again on second try. If they press "Never again" however we switch it off.
 		// https://github.com/zoontek/react-native-permissions/issues/385#issuecomment-563132396
-		if (response === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+		if (response === NEVER_ASK_AGAIN) {
 			reg.logger().info('Geo-location tracking has been automatically disabled');
 			Setting.setValue('trackLocation', false);
 		}

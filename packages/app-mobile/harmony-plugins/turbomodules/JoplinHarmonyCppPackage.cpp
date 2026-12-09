@@ -9,6 +9,10 @@
 #include "RNCGeolocationSpec.h"
 #include "RNGetRandomValuesSpec.h"
 #include "JoplinDocumentPickerSpec.h"
+#include "JoplinCryptoSpec.h"
+#include "JoplinRsaSpec.h"
+#include "JoplinWebDavSpec.h"
+#include "JoplinPermissionsSpec.h"
 
 using namespace rnoh;
 using namespace facebook;
@@ -30,6 +34,14 @@ class JoplinHarmonyTurboModuleFactoryDelegate
       return std::make_shared<NativeRNGetRandomValuesSpecJSI>(ctx, name);
     } else if (name == "JoplinDocumentPicker") {
       return std::make_shared<NativeJoplinDocumentPickerSpecJSI>(ctx, name);
+    } else if (name == "JoplinCrypto") {
+      return std::make_shared<NativeJoplinCryptoSpecJSI>(ctx, name);
+    } else if (name == "JoplinRsa") {
+      return std::make_shared<NativeJoplinRsaSpecJSI>(ctx, name);
+    } else if (name == "JoplinWebDav") {
+      return std::make_shared<NativeJoplinWebDavSpecJSI>(ctx, name);
+    } else if (name == "JoplinPermissions") {
+      return std::make_shared<NativeJoplinPermissionsSpecJSI>(ctx, name);
     }
     return nullptr;
   }

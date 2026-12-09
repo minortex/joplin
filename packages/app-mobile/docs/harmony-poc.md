@@ -60,8 +60,43 @@ Android/iOS/web are unaffected.
   required lazily and falls back to `@dr.pogodin/react-native-fs` on HarmonyOS;
   `getAppDirectoryPath()` uses `RNFS.DocumentDirectoryPath`.
 - `packages/app-mobile/utils/shim-init-react/index.ts`: `rn-fetch-blob` is
-  loaded lazily and blob/file helpers fall back to RNFS on HarmonyOS. The E2EE
-  crypto stack is only loaded off HarmonyOS, which skips E2EE entirely.
+  loaded lazily and blob/file helpers fall back to RNFS on HarmonyOS. On
+  HarmonyOS, `shim.crypto` / `shim.randomBytes` load the crypto backend below
+  instead of `react-native-quick-crypto`.
+- `packages/app-mobile/services/e2ee/crypto.harmony.ts` (new): a minimal E2EE
+  `Crypto` backend built on the `JoplinCrypto` TurboModule. Hermes on RNOH ships
+  no WebCrypto and `react-native-quick-crypto` has no HarmonyOS implementation,
+  so this implements `randomBytes` / `digest` (SHA-1/256/384/512) / `encrypt` /
+  `decrypt` (AES-128/192/256-GCM) / PBKDF2 on top of the system
+  `@ohos.security.cryptoFramework`. It reuses `cryptoShared.ts`'s
+  `generateNonce` / `increaseNonce`.
+- `packages/app-mobile/harmony-plugins/turbomodules/JoplinCryptoTurboModule.ets`
+  + `JoplinCryptoSpec.*` (new): the ArkTS TurboModule and its paired C++ spec
+  that expose those primitives over the RNOH bridge, plus their registration in
+  `JoplinHarmonyPackage.ets` / `JoplinHarmonyCppPackage.cpp` and the
+  `withJoplinHarmonyTurboModules` injection.
+- `packages/app-mobile/services/e2ee/rsaDer.harmony.ts` (new): DER/JWK
+  conversion and a `WebCryptoSlice` shim. `cryptoFramework` has no WebCrypto and
+  no JWK support (only PEM/DER: X.509 SPKI, PKCS#8, PKCS#1), while Joplin's
+  PPK "RsaV2"/"RsaV3" algorithms store keys as JWK and encrypt with
+  RSA-OAEP(SHA-256). This module bridges the two so the shared
+  `lib/services/e2ee/ppk/webCrypto/WebCryptoRsa` runs unchanged on HarmonyOS.
+- `packages/app-mobile/services/e2ee/RSA.harmony.ts` (new): the HarmonyOS PPK
+  provider. RsaV2/RsaV3 reuse `WebCryptoRsa` via the shim above; RsaV1 is a small
+  native-backed provider that stores PKCS#1 PEM, matching
+  `react-native-rsa-native` / `node-rsa`.
+- `packages/app-mobile/harmony-plugins/turbomodules/JoplinRsaTurboModule.ets`
+  + `JoplinRsaSpec.*` (new): the ArkTS TurboModule and its paired C++ spec that
+  expose RSA key generation and RSA-OAEP/PKCS#1 encrypt/decrypt over the RNOH
+  bridge (transformation `RSA<size>|PKCS1_OAEP|SHA256|MGF1_SHA256`), plus their
+  registration in `JoplinHarmonyPackage.ets` / `JoplinHarmonyCppPackage.cpp`
+  and the `withJoplinHarmonyTurboModules` injection.
+- `packages/app-mobile/harmony-plugins/turbomodules/JoplinWebDavTurboModule.ets`
+  + `JoplinWebDavSpec.*` (new): the ArkTS TurboModule and its paired C++ spec
+  that send arbitrary HTTP methods via `@ohos.net.http`'s `customMethod`. RNOH's
+  own networking layer only maps the RFC-standard methods, so WebDAV's
+  `PROPFIND`/`MKCOL`/`MOVE` can't go through the normal `fetch`; this module
+  fills that gap.
 - `packages/app-mobile/utils/rnVersionInfo.harmony.ts` (new): Metro resolves
   this over `rnVersionInfo.ts` on HarmonyOS, reading the app version from the
   app/package manifests since there is no `react-native-version-info` native
@@ -97,6 +132,11 @@ Android/iOS/web are unaffected.
   (`react-native-get-random-values`). The same plugin also injects
   `JoplinDocumentPicker`, a Joplin-owned TurboModule backed by
   `@ohos.file.picker` (see `pickDocument.harmony.ts` below).
+- `packages/app-mobile/harmony-plugins/withJoplinHarmonyPermissions.js` (new):
+  config plugin that injects the string resources referenced by the HarmonyOS
+  permission `reason` fields declared in `app.json` (`harmony.permissions`).
+  HarmonyOS requires every `user_grant` permission to carry a `reason` that
+  resolves to a `$string:` resource.
 - `packages/app-mobile/utils/pickDocument.harmony.ts` (new): Metro resolves this
   over `pickDocument.ts` on HarmonyOS. The default module uses
   `@react-native-documents/picker`, which has no RNOH support (`pick()` throws
@@ -157,14 +197,32 @@ Android/iOS/web are unaffected.
 - `packages/app-mobile/babel.config.js`: disables Babel runtime externalization
   for Metro script sources so the injected `expo/virtual/streams.js` prelude
   doesn't `require` before Metro's module system exists.
-- `packages/app-mobile/utils/buildStartupTasks.ts` and `root.tsx`: on HarmonyOS,
-  skip the startup tasks / store side effects that pull in the E2EE crypto stack
-  (Nitro/quick-crypto) — `set up E2EE`, `set up sharing`, `set up voice typing`,
-  `run startup tests`, the master-key sync middleware, and the decryption worker
-  start. The POC doesn't use E2EE, sync, sharing, or voice typing.
-- `packages/app-mobile/components/screens/Note/Note.tsx`: skip the geolocation
-  permission request on HarmonyOS, where `PermissionsAndroid` is undefined and
-  the request would crash when opening a note.
+- `packages/app-mobile/utils/buildStartupTasks.ts`: `set up E2EE` now loads the
+  HarmonyOS PPK provider (`RSA.harmony.ts`) instead of
+  `RSA.react-native.ts`, so the master-key sync middleware, sharing, the
+  decryption worker, and the on-device RSA/crypto integration tests all run on
+  HarmonyOS. Only `set up voice typing` is still skipped
+  (`@joplin/whisper-voice-typing` is a Nitro module with no RNOH implementation).
+- `packages/app-mobile/utils/shim-init-react/index.ts`: `shim.fetchBlob` /
+  `shim.uploadBlob` use React Native's `XMLHttpRequest` on HarmonyOS instead of
+  `rn-fetch-blob` (which is unavailable there). Downloads are read as an
+  `ArrayBuffer` and written via RNFS; uploads read the file as base64 and send
+  an `ArrayBuffer` body (RNOH's network layer accepts only string/ArrayBuffer
+  bodies, not `{uri}` streaming). Without this, WebDAV/Joplin Server sync fails
+  when uploading resource blobs (`Cannot read property 'DocumentDir' of null`).
+  On HarmonyOS, `shim.fetch` also routes WebDAV's `PROPFIND`/`MKCOL`/`MOVE`
+  through the `JoplinWebDav` TurboModule and keeps using RN `fetch` for the
+  standard methods.
+- `packages/app-mobile/utils/checkPermissions.ts` + `components/screens/Note/Note.tsx`:
+  route permission requests through the `JoplinPermissions` TurboModule on
+  HarmonyOS. RNOH doesn't ship React Native's `PermissionsAndroid` (the export
+  is `undefined`), so the previous code that read
+  `PermissionsAndroid.PERMISSIONS.X` at the call site crashed on startup
+  (`Cannot read property 'PERMISSIONS' of undefined`). The call sites now pass a
+  plain permission string, and HarmonyOS maps it to the OS permission name(s)
+  (e.g. `ACCESS_FINE_LOCATION` -> `APPROXIMATELY_LOCATION` + `LOCATION`, which
+  must be requested together). This un-gates the geolocation feature on
+  HarmonyOS, which was previously skipped.
 - `packages/lib/models/utils/getCollator.ts`: falls back to
   `String.prototype.localeCompare` when `Intl` is unavailable (RNOH's Hermes
   build ships without it). `packages/lib/versionInfo.ts` uses it instead of
@@ -245,8 +303,8 @@ All four acceptance criteria above were verified on the HarmonyOS emulator
 
 - Launches without a red box or crash; startup completes
   (`Application initialized`) and all `buildStartupTasks/*` tasks finish. The
-  four injected TurboModules register
-  (`Creating Turbo Module: RNCClipboard/RNCNetInfo/RNCGeolocation/RNGetRandomValues`)
+  injected TurboModules register
+  (`Creating Turbo Module: RNCClipboard/RNCNetInfo/RNCGeolocation/RNGetRandomValues/JoplinDocumentPicker/JoplinCrypto/JoplinRsa/JoplinPermissions`)
   without the `TurboModuleRegistry.getEnforcing` crash.
 - The "Harmony POC" notebook with three seed notes appears, and the main screen
   renders (not blank): the SideMenu, header, and note list draw, and `hilog`
@@ -261,6 +319,43 @@ All four acceptance criteria above were verified on the HarmonyOS emulator
 - "Export all notes as JEX" writes the archive and opens the system share sheet
   (the file lands in the device Downloads folder); "Import" opens the system
   document picker, copies the selected file into the sandbox, and imports it.
+- The crypto backend round-trips on-device: `randomBytes` returns the requested
+  length, `digest(SHA-256, "abc")` matches the known vector, and an AES-256-GCM
+  `encrypt` → `decrypt` returns the original plaintext. The ciphertext also
+  decrypts under Node's `crypto` (OpenSSL), confirming interoperability with
+  the crypto stack Joplin syncs against.
+- The RSA PPK backend interops with the desktop stack: the on-device startup
+  tests (`ppkTestUtils` / `cryptoTestUtils`) decrypt and re-encrypt the
+  Node-generated `desktopData` (RsaV1 + WebCrypto) and `mobileData` fixtures,
+  and the AES backend decrypts the Node-generated `cryptoTestUtils` vectors
+  (StringV1/KeyV1/FileV1). Conversely, Node decrypts the on-device ciphertext
+  (verified with `node-rsa` for RsaV1 and `crypto.subtle` for RsaV2).
+- End-to-end E2EE + WebDAV sync was exercised against a real WebDAV server with
+  the master key loaded: encrypted folders/notes/revisions (`.md`) and encrypted
+  resource blobs (`.resource/<id>`) are uploaded, and the blobs are the expected
+  AES-GCM ciphertext (verified by downloading them back). A full two-way sync
+  then pulled an existing library down from WebDAV (87 notes / 19 folders / 18
+  resources) and decrypted every note (`encryption_applied = 0` throughout).
+  Note: the emulator has no global IPv6, so a WebDAV host must resolve to (or be
+  configured as) an IPv4 address it can reach.
+- Geolocation works end-to-end: a temporary on-device self-test requested
+  `APPROXIMATELY_LOCATION` + `LOCATION` through `JoplinPermissions`, the system
+  permission dialog appeared, and after granting,
+  `@react-native-community/geolocation` returned real coordinates (lat/long) via
+  `RNCGeolocation`. This also requires the emulator's **system** Location switch
+  (Settings > 位置 > 访问我的位置) to be on; the side-panel GPS simulator alone
+  is not enough, and with the system switch off the OS reports `3301100`
+  ("The location switch is off") and silently denies the permission request.
+- The camera pipeline is only partially reachable on the emulator: the
+  `ExpoCamera` module loads, `CameraView.isAvailableAsync()` returns `true`, the
+  camera permission dialog appears via `useCameraPermissions()` (expo-camera's
+  own hook, independent of `JoplinPermissions`), and the `CameraView` component
+  mounts. **Preview startup then fails** with
+  `ExpoCameraError: The selected camera does not expose a JPEG photo profile.`
+  The emulator's cameras (`lcam001`/`lcam002`) expose only `CAMERA_FORMAT_RGBA_8888`
+  (`3`) photo profiles through `getSupportedOutputCapability(...NORMAL_PHOTO)`,
+  while `@expo-harmony/expo-camera`'s `initializePreview` filters for
+  `CAMERA_FORMAT_JPEG` (`2000`) only. See the 踩坑 entry below.
 
 Static checks:
 
@@ -268,13 +363,116 @@ Static checks:
 - `npx expo-harmony doctor` reports the POC's dependencies as supported.
 - `npx expo-harmony prebuild --check` reports the CNG output as up to date.
 
+## 踩坑日记 / implementation notes
+
+Notes from building the TurboModules and the E2EE crypto/PPK backends. These
+are the non-obvious things that cost time, kept here so the next change to the
+Harmony native layer doesn't rediscover them.
+
+- **`expo-harmony run` does not re-run CNG injection.** The `harmony/` tree is
+  generated once; `harmony-plugins/withJoplinHarmonyTurboModules.js` only runs
+  during `expo-harmony prebuild`. After editing any
+  `harmony-plugins/turbomodules/*.ets` / `*.cpp` source you **must** run
+  `npx expo-harmony prebuild .` before `expo-harmony run`, otherwise the build
+  silently compiles the stale copy (e.g. an old `methodMap_` arity) and the new
+  code never ships.
+- **`hdc shell hilog` buffers rotate quickly.** The startup integration tests
+  (`RSA Tests:` / `Crypto Tests:`) log during the first ~30s and scroll out of
+  the default buffer. Poll `hdc shell hilog -x | grep ...` in a loop right after
+  relaunching, or reset with `hdc shell hilog -r` first.
+- **`apply_patch` resolves paths relative to the shell cwd, not the repo.** A
+  `*** Add File: packages/app-mobile/...` patch run from a cwd outside the
+  `joplin/` checkout lands in the wrong tree, and the later `require(...)` blows
+  up with "Unable to resolve module" (a red box that nukes startup) even though
+  the import path looks right. Double-check the file location after adding
+  Harmony-only modules.
+- **`cryptoFramework` has no WebCrypto and no JWK**, only PEM/DER
+  (X.509 SPKI, PKCS#8, PKCS#1). Joplin's PPK RsaV2/RsaV3 store keys as JWK, so
+  the JWK<->DER conversion must live in JS (`services/e2ee/rsaDer.harmony.ts`).
+- **RSA OAEP digest/MGF1 digest go in the `createCipher` transformation
+  string**, not in `setCipherSpec`: use
+  `RSA<size>|PKCS1_OAEP|SHA256|MGF1_SHA256`. `setCipherSpec` only accepts
+  `OAEP_MGF1_PSRC_UINT8ARR` (pSource); the digest/MGF items are read-only.
+- **`getEncodedPem('PKCS1')` is silently ignored on this device (API 24).** It
+  returns X.509 (public) / PKCS#8 (private) PEM regardless. Emit PKCS#1 PEM in
+  JS from the JWK when the legacy RsaV1 path needs it, and convert back to
+  X.509/PKCS#8 at the native boundary (`cryptoFramework` also rejects PKCS#1 PEM
+  on import here).
+- **`Base64Helper.decodeSync('')` throws** ("length greater than 0"). AES-GCM
+  uses an empty AAD by default, so the ArkTS side must special-case the empty
+  string (`decode()` helper in `JoplinCryptoTurboModule.ets`).
+- **DER INTEGER encoding is two's-complement.** When converting JWK
+  (unsigned base64url) to DER, prepend a `0x00` byte if the high bit is set, and
+  strip leading zeros when converting back.
+- **A BIT STRING starts with an unused-bits byte** (always `0x00` for RSA
+  keys); skip it before parsing the inner RSAPublicKey SEQUENCE.
+- **lazy-loaded crypto modules**: `JoplinRsa` registers lazily (only when
+  `RSA.harmony.ts` is first required from `buildStartupTasks`), so it won't show
+  in the early `Creating Turbo Module:` log unless an RSA code path actually
+  runs.
+- **RNOH's network layer can't stream file uploads.** It accepts only string or
+  ArrayBuffer request bodies — `{uri: 'file://...'}` (RNFetchBlob-style
+  streaming) is not supported. So `shim.uploadBlob` must read the file into
+  memory and send an ArrayBuffer; `shim.fetchBlob` must request
+  `responseType = 'arraybuffer'` and write via RNFS. `rn-fetch-blob` is also
+  empty on HarmonyOS, so any leftover `getRNFetchBlob().fs.dirs` access throws
+  `Cannot read property 'DocumentDir' of null`.
+- **The emulator has no usable global IPv6.** `dav.<domain>` resolved only to an
+  AAAA record, so the device reported `TypeError: Network request failed` even
+  though it had internet. Verify with `hdc shell ping <host>`; point the WebDAV
+  config at an IPv4 address the emulator can reach.
+- **RNOH's networking layer only supports the RFC-standard HTTP methods.** Its
+  `NetworkingTurboModule` maps only OPTIONS/GET/HEAD/POST/PUT/DELETE/TRACE/
+  CONNECT/PATCH and never sets `http.HttpRequestOptions.customMethod`, so
+  WebDAV's `PROPFIND`/`MKCOL`/`MOVE` fail (older RNOH silently passed
+  `undefined` and the request errored; 0.84.4 reports `Unsupported HTTP
+  method`). HarmonyOS itself supports arbitrary methods via `customMethod`
+  (since API 23), so the fix is a Joplin-owned TurboModule
+  (`JoplinWebDavTurboModule.ets`) that calls `@ohos.net.http` directly. This is
+  still true as of RNOH `0.84.4` and the upstream 0.88.0-rc line.
+- **RNOH doesn't export `PermissionsAndroid` at all** — `require('react-native')
+  .PermissionsAndroid` is `undefined` on HarmonyOS, not the Android stub that
+  returns `false`. So even reading `PermissionsAndroid.PERMISSIONS.X` at a call
+  site crashes the JS bundle (`Cannot read property 'PERMISSIONS' of undefined`).
+  Swap such call sites to plain permission strings and resolve a Joplin-owned
+  `JoplinPermissions` TurboModule on HarmonyOS.
+- **The HarmonyOS emulator's side-panel GPS simulator is not the system location
+  switch.** Enabling the former still leaves `geoLocationManager` reporting
+  `3301100 The location switch is off`, and `requestPermissionsFromUser` for
+  `LOCATION` then returns `never_ask_again` **without a dialog** (the OS won't
+  prompt while the master switch is off). Turn on Settings > 位置 > 访问我的位置
+  (or `aa start -b com.huawei.hmos.settings -a
+  com.huawei.hmos.settings.MainAbility -U location_manager_settings` and tap the
+  toggle). Once the switch is on, the app must be **reinstalled** (not just
+  restarted) to clear the cached "denied without dialog" state so the system
+  permission dialog appears again.
+- **expo-camera preview requires a JPEG photo profile that the emulator's virtual
+  camera doesn't expose.** `@expo-harmony/expo-camera`'s `initializePreview`
+  filters `getSupportedOutputCapability(device, SceneMode.NORMAL_PHOTO).photoProfiles`
+  down to `CameraFormat.CAMERA_FORMAT_JPEG` (`2000`) and throws
+  `ERR_CAMERA_UNSUPPORTED_PROFILE` ("The selected camera does not expose a JPEG
+  photo profile.") when that list is empty. On the emulator both cameras report
+  only `CAMERA_FORMAT_RGBA_8888` (`3`), so preview never starts (black screen +
+  spinner). This is a limitation of the emulator/port, not of Joplin's code;
+  whether a real device exposes a JPEG profile is unverified. Separately, Joplin's
+  `Camera/index.tsx` always enables `barcodeScannerSettings`, and the HarmonyOS
+  port rejects live CameraView barcode scanning, emitting an extra
+  `onMountError` ("Live CameraView barcode scanning is unavailable...").
+
 ## Known gaps / follow-ups
 
-- `expo-sqlite`, `expo-audio`, `expo-camera`, `expo-image-manipulator`, and
-  `expo-local-authentication` Harmony support must be confirmed via
+- `expo-camera` is wired up (module, permission, view all work) but preview
+  cannot start on the emulator because its virtual camera exposes no JPEG photo
+  profile (see the 踩坑 entry); confirming preview/photography on a real device
+  is still open. `expo-audio`, `expo-image-manipulator`, and
+  `expo-local-authentication` Harmony support must still be confirmed via
   `expo-harmony modules list`; the POC only hard-depends on `expo-sqlite` and
   the WebView.
 - Sync and E2EE require adapting `react-native-quick-crypto`,
-  `react-native-rsa-native`, and `react-native-securerandom` for RNOH.
+  `react-native-rsa-native`, and `react-native-securerandom` for RNOH. The
+  symmetric crypto backend (`crypto.harmony.ts`) and the RSA PPK backend
+  (`RSA.harmony.ts`) exist and pass the on-device interop tests; a full
+  end-to-end sync + E2EE flow has not been exercised against a real sync target
+  yet.
 - When RNOH 0.86 stabilises and `expo-harmony` follows, re-evaluate moving the
   POC from 0.84.1 back onto the `dev` baseline (RN 0.86.3 / SDK 57).
