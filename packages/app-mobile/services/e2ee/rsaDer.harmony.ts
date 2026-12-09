@@ -134,7 +134,7 @@ export interface RsaJwk {
 	qi?: string;
 }
 
-const rsaPrivateKeyJwkFieldNames: (keyof RsaJwk)[] = ['n', 'e', 'd', 'p', 'q', 'dp', 'dq', 'qi'];
+const rsaPrivateKeyJwkFieldNames: Exclude<keyof RsaJwk, 'kty'>[] = ['n', 'e', 'd', 'p', 'q', 'dp', 'dq', 'qi'];
 
 // RSAPrivateKey ::= SEQUENCE { version, n, e, d, p, q, dp, dq, qi }
 export const pkcs1PrivateToJwk = (derContent: Uint8Array): RsaJwk => {

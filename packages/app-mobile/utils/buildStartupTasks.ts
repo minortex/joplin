@@ -135,6 +135,8 @@ const getInitialActiveFolder = async () => {
 		folderId = (await Folder.defaultFolder())?.id;
 		if (folderId) {
 			Setting.setValue('activeFolderId', folderId);
+		} else {
+			return null;
 		}
 	}
 	return await Folder.load(folderId);

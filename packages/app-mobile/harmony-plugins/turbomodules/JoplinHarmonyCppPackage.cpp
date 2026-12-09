@@ -1,10 +1,9 @@
 /*
  * C++ package that registers the C++ half of Joplin's HarmonyOS
- * TurboModules (see RNCClipboardSpec.h).
+ * TurboModules (see RNCNetInfoSpec.h).
  */
 #include "JoplinHarmonyCppPackage.h"
 
-#include "RNCClipboardSpec.h"
 #include "RNCNetInfoSpec.h"
 #include "RNCGeolocationSpec.h"
 #include "RNGetRandomValuesSpec.h"
@@ -24,9 +23,7 @@ class JoplinHarmonyTurboModuleFactoryDelegate
  public:
   SharedTurboModule createTurboModule(Context ctx, const std::string& name)
       const override {
-    if (name == "RNCClipboard") {
-      return std::make_shared<NativeRNCClipboardSpecJSI>(ctx, name);
-    } else if (name == "RNCNetInfo") {
+    if (name == "RNCNetInfo") {
       return std::make_shared<NativeRNCNetInfoSpecJSI>(ctx, name);
     } else if (name == "RNCGeolocation") {
       return std::make_shared<NativeRNCGeolocationSpecJSI>(ctx, name);

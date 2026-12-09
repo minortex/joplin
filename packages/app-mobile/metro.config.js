@@ -151,7 +151,7 @@ const { withHarmonyConfig } = require('@expo-harmony/metro-config');
 // `expo/internal/unstable-autolinking-exports` re-exports the platforms module
 // through a live getter, so mutating the module export is picked up by Expo CLI.
 if (process.env.EXPO_METRO_TARGET === 'harmony') {
-	const platforms = require('expo-modules-autolinking/build/platforms');
+	const platforms = require('expo-modules-autolinking/build/platforms/index.js');
 	const getSupportPackageForPlatform = platforms.getSupportPackageForPlatform;
 	if (typeof getSupportPackageForPlatform === 'function' && !getSupportPackageForPlatform.__joplinHarmonyPatched) {
 		const patched = platform => platform === 'harmony' ? null : getSupportPackageForPlatform(platform);

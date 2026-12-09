@@ -139,6 +139,9 @@ const useWebViewSetup = ({
 	const codeMirrorPluginsRef = useRef(codeMirrorPlugins);
 	codeMirrorPluginsRef.current = codeMirrorPlugins;
 
+	const editorReadyRef = useRef(false);
+	const pendingEditorCallsRef = useRef<(() => void)[]>([]);
+
 	const editorMessenger = useMemo(() => {
 		const localApi: MainProcessApi = {
 			async onEditorEvent(event) {
@@ -155,6 +158,10 @@ const useWebViewSetup = ({
 				return localizationFunction(text);
 			},
 			async onEditorAdded() {
+				editorReadyRef.current = true;
+				const pendingCalls = pendingEditorCallsRef.current;
+				pendingEditorCallsRef.current = [];
+				for (const call of pendingCalls) call();
 				messenger.remoteApi.updatePlugins(codeMirrorPluginsRef.current);
 			},
 			async onResolveImageSrc(src, reloadCounter) {
@@ -195,7 +202,38 @@ const useWebViewSetup = ({
 	}, [editorMessenger, webviewRef]);
 
 	const api = useMemo(() => {
-		return editorMessenger.remoteApi;
+		const remoteApi = editorMessenger.remoteApi;
+
+		// On slower WebViews (e.g. ArkWeb) the RN side can send editor commands
+		// before the content script has created CodeMirror. The messenger then
+		// finds `mainEditor` null and rejects with "No such property". Queue
+		// those calls until the editor reports that it has been added.
+		const mainEditor = new Proxy({} as EditorProcessApi['mainEditor'], {
+			get: (_target, property: string) => (...args: unknown[]) => {
+				const call = () => {
+					const method = (remoteApi.mainEditor as unknown as Record<string, (...methodArgs: unknown[]) => unknown>)[property];
+					return method.apply(remoteApi.mainEditor, args);
+				};
+
+				if (editorReadyRef.current) return call();
+
+				return new Promise((resolve, reject) => {
+					pendingEditorCallsRef.current.push(() => {
+						try {
+							resolve(call());
+						} catch (error) {
+							reject(error);
+						}
+					});
+				});
+			},
+		});
+
+		return new Proxy(remoteApi, {
+			get: (target, property: string) => property === 'mainEditor'
+				? mainEditor
+				: (target as unknown as Record<string, unknown>)[property],
+		}) as typeof remoteApi;
 	}, [editorMessenger]);
 
 	const editorSettings = editorOptions.settings;

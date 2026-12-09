@@ -48,7 +48,7 @@ const harmonyWebDavRequest = async (url: string, options: FetchOptions) => {
 type BinaryResponse = {
 	status: number;
 	headers: Record<string, string>;
-	data: ArrayBuffer;
+	data: ArrayBuffer | Buffer;
 };
 
 // rn-fetch-blob has no HarmonyOS (RNOH) implementation, so blob/binary
@@ -193,7 +193,8 @@ export default function shimInit() {
 
 		if (isHarmony()) {
 			const response = await harmonyHttpRequest(method, url, headers, null, 'arraybuffer');
-			await shim.fsDriver().writeFile(localFilePath, Buffer.from(response.data).toString('base64'), 'base64');
+			const data = Buffer.isBuffer(response.data) ? response.data : Buffer.from(new Uint8Array(response.data));
+			await shim.fsDriver().writeFile(localFilePath, data.toString('base64'), 'base64');
 			return {
 				ok: response.status < 400,
 				path: localFilePath,
@@ -249,7 +250,7 @@ export default function shimInit() {
 			const content = Buffer.from(await shim.fsDriver().readFile(options.path, 'base64'), 'base64');
 			const body = content.buffer.slice(content.byteOffset, content.byteOffset + content.byteLength);
 			const response = await harmonyHttpRequest(method, url, headers, body, 'text');
-			const responseText = Buffer.from(response.data).toString('utf8');
+			const responseText = (Buffer.isBuffer(response.data) ? response.data : Buffer.from(new Uint8Array(response.data))).toString('utf8');
 			return {
 				ok: response.status < 400,
 				data: responseText,

@@ -114,6 +114,10 @@ export const useInputMasterPassword = (masterKeys: MasterKeyEntity[], activeMast
 	const [inputMasterPassword, setInputMasterPassword] = useState<string>('');
 
 	const onMasterPasswordSave = useCallback(async () => {
+		if (!inputMasterPassword) {
+			return;
+		}
+
 		Setting.setValue('encryption.masterPassword', inputMasterPassword);
 
 		if (!(await masterPasswordIsValid(inputMasterPassword, masterKeys.find(mk => mk.id === activeMasterKeyId)))) {

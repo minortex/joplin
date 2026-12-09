@@ -1,0 +1,19 @@
+diff --git a/index.js b/index.js
+index 8176e23c76eb0ec3e22ea1bd36378e1664f6d3a0..486d32cbd8aa07bd227e6673c57666888c7ebe9b 100644
+--- a/index.js
++++ b/index.js
+@@ -198,9 +198,11 @@ module.exports = {
+   get UIManager() {
+     return require('./Libraries/ReactNative/UIManager').default;
+   },
+-  get unstable_batchedUpdates() {
+-    return require('./Libraries/ReactNative/RendererProxy')
+-      .unstable_batchedUpdates;
++  // React 19 removed the renderer's unstable_batchedUpdates; upstream RN
++  // keeps a no-op since automatic batching covers it. RendererProxy no longer
++  // exports it, so returning it here yielded undefined and broke react-redux.
++  unstable_batchedUpdates<T>(fn: (bookkeeping: T) => void, bookkeeping: T) {
++    fn(bookkeeping);
+   },
+   get useAnimatedValue() {
+     return require('./Libraries/Animated/useAnimatedValue').default;

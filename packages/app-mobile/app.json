@@ -17,7 +17,7 @@
     "./harmony-plugins/withJoplinHarmonyWebView",
     "./harmony-plugins/withJoplinHarmonyBackButton",
     "./harmony-plugins/withJoplinHarmonyPermissions",
-    "@expo-harmony/prebuild-config",
+    "./harmony-plugins/withJoplinHarmonyBuild",
     [
       "@expo-harmony/expo-build-properties",
       {
@@ -26,10 +26,11 @@
           "targetSdkVersion": 24
         }
       }
-    ]
+    ],
+    "@expo-harmony/prebuild-config"
   ],
   "harmony": {
-    "bundleName": "net.cozic.joplin",
+    "bundleName": "org.eu.texsd.joplin",
     "label": "Joplin",
     "versionCode": 1,
     "permissions": [

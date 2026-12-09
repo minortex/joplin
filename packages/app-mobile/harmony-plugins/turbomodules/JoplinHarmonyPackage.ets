@@ -18,7 +18,6 @@ import {
 	UITurboModule,
 	UITurboModuleContext,
 } from '@rnoh/react-native-openharmony';
-import { RNCClipboardTurboModule } from './RNCClipboardTurboModule';
 import { RNCNetInfoTurboModule } from './RNCNetInfoTurboModule';
 import { RNCGeolocationTurboModule } from './RNCGeolocationTurboModule';
 import { RNGetRandomValuesTurboModule } from './RNGetRandomValuesTurboModule';
@@ -31,7 +30,6 @@ import { JoplinPermissionsTurboModule } from './JoplinPermissionsTurboModule';
 export class JoplinHarmonyPackage extends RNOHPackage {
 	override getUITurboModuleFactoryByNameMap(): Map<string, (ctx: UITurboModuleContext) => UITurboModule | null> {
 		return new Map<string, (ctx: UITurboModuleContext) => UITurboModule>()
-			.set(RNCClipboardTurboModule.NAME, (ctx) => new RNCClipboardTurboModule(ctx))
 			.set(RNCNetInfoTurboModule.NAME, (ctx) => new RNCNetInfoTurboModule(ctx))
 			.set(RNCGeolocationTurboModule.NAME, (ctx) => new RNCGeolocationTurboModule(ctx))
 			.set(RNGetRandomValuesTurboModule.NAME, (ctx) => new RNGetRandomValuesTurboModule(ctx))

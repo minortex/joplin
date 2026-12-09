@@ -10,8 +10,8 @@
  *
  * This is the recommended way to fill in native modules that have no HarmonyOS
  * implementation: RNOH only supports TurboModules, and it dispatches by name, so
- * registering e.g. `RNCClipboard` here makes the stock
- * `@react-native-clipboard/clipboard` package work without any JS shim.
+ * registering e.g. `RNCNetInfo` here makes the stock
+ * `@react-native-community/netinfo` package work without any JS shim.
  * See docs/harmony-poc.md.
  */
 const path = require('path');
@@ -29,9 +29,6 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 	config = withHarmonyGeneratedFiles(config, {
 		owner: 'joplin-harmony-turbomodules',
 		files: {
-			[`${HARMONY_TURBOMODULES_DIR}/RNCClipboardTurboModule.ets`]: {
-				source: path.join(__dirname, 'turbomodules', 'RNCClipboardTurboModule.ets'),
-			},
 			[`${HARMONY_TURBOMODULES_DIR}/JoplinHarmonyPackage.ets`]: {
 				source: path.join(__dirname, 'turbomodules', 'JoplinHarmonyPackage.ets'),
 			},
@@ -63,12 +60,6 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 			// listed in a C++ `ArkTSTurboModule`'s `methodMap_`; the ArkTS class
 			// alone is not enough (the bridge reports "Couldn't find Turbo Module
 			// on the ArkTs side ... CPP side?" otherwise).
-			[`${HARMONY_CPP_DIR}/RNCClipboardSpec.h`]: {
-				source: path.join(__dirname, 'turbomodules', 'RNCClipboardSpec.h'),
-			},
-			[`${HARMONY_CPP_DIR}/RNCClipboardSpec.cpp`]: {
-				source: path.join(__dirname, 'turbomodules', 'RNCClipboardSpec.cpp'),
-			},
 			[`${HARMONY_CPP_DIR}/RNCNetInfoSpec.h`]: {
 				source: path.join(__dirname, 'turbomodules', 'RNCNetInfoSpec.h'),
 			},
@@ -139,11 +130,9 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 				+ "import { JoplinHarmonyPackage } from './joplin/JoplinHarmonyPackage';",
 			)
 			.replace(
-				'return createRNOHPackages(context, runtimeConfig);',
-				'return [\n'
-				+ '    ...createRNOHPackages(context, runtimeConfig),\n'
-				+ '    new JoplinHarmonyPackage(context),\n'
-				+ '  ];',
+				'    ...createRNOHPackages(context),\n',
+				'    ...createRNOHPackages(context),\n'
+				+ '    new JoplinHarmonyPackage(context),\n',
 			);
 
 		return mod;
@@ -183,7 +172,6 @@ module.exports = function withJoplinHarmonyTurboModules(config) {
 		mod.modResults = source.replace(
 			'  "./PackageProvider.cpp"',
 			'  "./PackageProvider.cpp"\n'
-			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/RNCClipboardSpec.cpp"\n'
 			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/RNCNetInfoSpec.cpp"\n'
 			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/RNCGeolocationSpec.cpp"\n'
 			+ '  "${CMAKE_CURRENT_SOURCE_DIR}/joplin/RNGetRandomValuesSpec.cpp"\n'

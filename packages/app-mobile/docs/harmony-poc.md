@@ -20,18 +20,17 @@ The POC is successful when, on a HarmonyOS NEXT device or emulator, the app:
 Out of scope for the POC: sync, E2EE, editing/saving, camera, voice typing,
 biometrics, alarms, share extension, "ignore TLS errors".
 
-## Why a downgrade
+## Version baseline
 
-`dev` currently tracks **RN 0.86.3 / Expo SDK 57**. The HarmonyOS ecosystem is
-not there yet:
+`packages/app-mobile` stays on the same line as `dev`:
 
-- RNOH's published stable line is **0.84.x**; 0.86 is still being adapted.
-- `expo-harmony` currently targets **Expo SDK 55 + RNOH 0.84.1**.
+- **Expo SDK 57** (`expo@57.0.31`) with React 19.2.3 / React Native 0.86.3.
+- **RNOH 0.86.1**, through `@expo-harmony/*@57.0.x-harmony.1`.
+- **hermes-compiler 250829098.0.17**, matching the RNOH 0.86.1 HAR.
 
-So the POC pins `packages/app-mobile` to the **Expo SDK 55 / RN 0.83.x** line and
-uses **RNOH 0.84.1** for the Harmony target. `expo-harmony` runs two React
-Native runtimes side by side and picks the right one per platform, so iOS and
-Android builds keep using the Expo SDK 55 toolchain unchanged.
+`expo-harmony` runs two React Native runtimes side by side and picks the right
+one per platform, so iOS and Android builds keep using the standard SDK 57
+toolchain unchanged.
 
 ## Toolchain prerequisites
 
@@ -126,12 +125,15 @@ Android/iOS/web are unaffected.
   `withCppPackageProvider`), and compiling the C++ sources through `withCMakeLists`.
   It fills the native-module gaps for stock JS packages that call
   `TurboModuleRegistry.getEnforcing(...)` with no HarmonyOS implementation:
-  `RNCClipboard` (`@react-native-clipboard/clipboard`), `RNCNetInfo`
-  (`@react-native-community/netinfo`), `RNCGeolocation`
+  `RNCNetInfo` (`@react-native-community/netinfo`), `RNCGeolocation`
   (`@react-native-community/geolocation`), and `RNGetRandomValues`
   (`react-native-get-random-values`). The same plugin also injects
   `JoplinDocumentPicker`, a Joplin-owned TurboModule backed by
   `@ohos.file.picker` (see `pickDocument.harmony.ts` below).
+- `@react-native-ohos/clipboard` (`1.17.0`) replaces the `RNCClipboard`
+  TurboModule for `@react-native-clipboard/clipboard`: expo-harmony aliases the
+  JS entry and links the prebuilt HAR. An app-level autolinking override adds
+  `mainHarPath` because the package metadata omits it.
 - `packages/app-mobile/harmony-plugins/withJoplinHarmonyPermissions.js` (new):
   config plugin that injects the string resources referenced by the HarmonyOS
   permission `reason` fields declared in `app.json` (`harmony.permissions`).
@@ -197,6 +199,13 @@ Android/iOS/web are unaffected.
 - `packages/app-mobile/babel.config.js`: disables Babel runtime externalization
   for Metro script sources so the injected `expo/virtual/streams.js` prelude
   doesn't `require` before Metro's module system exists.
+- `package.json` (`resolutions`) +
+  `.yarn/patches/@react-native-oh-react-native-harmony-npm-0.86.1-*.patch`:
+  RNOH 0.86.1 re-exported `unstable_batchedUpdates` from `RendererProxy`, but
+  React 19 removed it from the renderer, so it was `undefined` and react-redux 8
+  threw on every store notification (blank UI). The patch restores upstream
+  React Native's no-op `unstable_batchedUpdates`, and the version-less
+  resolution applies it to every hoisted copy.
 - `packages/app-mobile/utils/buildStartupTasks.ts`: `set up E2EE` now loads the
   HarmonyOS PPK provider (`RSA.harmony.ts`) instead of
   `RSA.react-native.ts`, so the master-key sync middleware, sharing, the
@@ -230,33 +239,22 @@ Android/iOS/web are unaffected.
 
 ## Step-by-step
 
-### 1. Downgrade the app to the POC baseline
-
-```bash
-cd packages/app-mobile
-node scripts/downgrade-to-sdk55.js   # rewrites package.json to the SDK 55 line
-cd ../.. && yarn install
-```
-
-See `packages/app-mobile/scripts/downgrade-to-sdk55.js` for the exact version
-set. Because `expo-harmony`'s peer deps are exact, do not run
-`expo install --fix` afterwards.
-
-### 2. Add the HarmonyOS dependencies
+### 1. Add the HarmonyOS dependencies
 
 ```bash
 cd packages/app-mobile
 # expo-harmony CLI + CNG + metro config
-yarn add -D @expo-harmony/cli
+yarn add -D @expo-harmony/cli@57.0.31-harmony.1
 yarn add @expo-harmony/metro-config @expo-harmony/expo \
   @expo-harmony/expo-modules-core @expo-harmony/expo-modules-autolinking \
   @expo-harmony/prebuild-config @expo-harmony/expo-build-properties \
+  @expo-harmony/expo-asset @expo-harmony/expo-constants \
   @expo-harmony/expo-sqlite @expo-harmony/expo-audio @expo-harmony/expo-camera \
   @expo-harmony/expo-image-manipulator @expo-harmony/expo-local-authentication
 
 # RNOH runtime (must match the CLI version)
-yarn add @react-native-oh/react-native-harmony@0.84.1 \
-  @react-native-oh/react-native-harmony-cli@0.84.1
+yarn add @react-native-oh/react-native-harmony@0.86.1 \
+  @react-native-oh/react-native-harmony-cli@0.86.1
 
 # RNOH-adapted community libs used by the POC
 yarn add @react-native-ohos/react-native-safe-area-context \
@@ -275,7 +273,7 @@ yarn add react-harmony@npm:react@19.2.3
 package name published for that library; check `expo-harmony modules list`
 output for the canonical names.
 
-### 3. Generate the HarmonyOS native project (CNG)
+### 2. Generate the HarmonyOS native project (CNG)
 
 ```bash
 cd packages/app-mobile
@@ -287,7 +285,7 @@ npx expo-harmony doctor
 `packages/app-mobile/.gitignore`). Do not hand-edit managed files; use
 `patch-project` for customisations.
 
-### 4. Build, install, and run
+### 3. Build, install, and run
 
 ```bash
 cd packages/app-mobile
@@ -304,7 +302,7 @@ All four acceptance criteria above were verified on the HarmonyOS emulator
 - Launches without a red box or crash; startup completes
   (`Application initialized`) and all `buildStartupTasks/*` tasks finish. The
   injected TurboModules register
-  (`Creating Turbo Module: RNCClipboard/RNCNetInfo/RNCGeolocation/RNGetRandomValues/JoplinDocumentPicker/JoplinCrypto/JoplinRsa/JoplinPermissions`)
+  (`Creating Turbo Module: RNCNetInfo/RNCGeolocation/RNGetRandomValues/JoplinDocumentPicker/JoplinCrypto/JoplinRsa/JoplinPermissions`)
   without the `TurboModuleRegistry.getEnforcing` crash.
 - The "Harmony POC" notebook with three seed notes appears, and the main screen
   renders (not blank): the SideMenu, header, and note list draw, and `hilog`
@@ -474,5 +472,8 @@ Harmony native layer doesn't rediscover them.
   (`RSA.harmony.ts`) exist and pass the on-device interop tests; a full
   end-to-end sync + E2EE flow has not been exercised against a real sync target
   yet.
-- When RNOH 0.86 stabilises and `expo-harmony` follows, re-evaluate moving the
-  POC from 0.84.1 back onto the `dev` baseline (RN 0.86.3 / SDK 57).
+- The POC now tracks the `dev` baseline (RN 0.86.3 / SDK 57 / RNOH 0.86.1).
+  A HarmonyOS build of `react-native-quick-crypto` exists
+  (`@hxa-rn/react-native-quick-crypto`), so the bespoke `JoplinCrypto` /
+  `JoplinRsa` TurboModules can be retired once the E2EE vectors and a WebDAV
+  sync pass on device.
