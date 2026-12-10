@@ -22,6 +22,12 @@ interface DatabaseDriver {
 	// May or may not return the output of the command
 	// TODO: Make this consistent
 	exec(sql: string, params: SqlSelectParams): Promise<void|SelectResult>;
+
+	// Optional: executes several statements that take no parameters in one go.
+	// Drivers that pay a high cost per call (for example because they cross a
+	// language boundary) implement this to speed up the database migrations that
+	// run on the first start.
+	execMultiple?(sql: string): Promise<void>;
 }
 
 export default DatabaseDriver;

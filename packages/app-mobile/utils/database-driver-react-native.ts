@@ -1,3 +1,4 @@
+import Logger from '@joplin/utils/Logger';
 import * as SQLite from 'expo-sqlite';
 import DatabaseDriver, { DatabaseCloseOptions, DatabaseOpenOptions, SqlSelectParams } from '@joplin/lib/database-driver';
 import * as RNFS from '@dr.pogodin/react-native-fs';
@@ -29,6 +30,8 @@ const getDatabaseDirectory = async () => {
 	return databaseDirectory;
 };
 
+const logger = Logger.create('DatabaseDriverReactNative');
+
 export default class DatabaseDriverReactNative implements DatabaseDriver {
 	private lastInsertId_: string;
 	private db_: SQLite.SQLiteDatabase;
@@ -37,6 +40,7 @@ export default class DatabaseDriverReactNative implements DatabaseDriver {
 	}
 
 	public async open(options: DatabaseOpenOptions) {
+		const openStart = Date.now();
 		const database = await SQLite.openDatabaseAsync(
 			options.name,
 			{
@@ -45,10 +49,16 @@ export default class DatabaseDriverReactNative implements DatabaseDriver {
 			},
 			await getDatabaseDirectory(),
 		);
+		const openDone = Date.now();
 		// Write-ahead logging (https://sqlite.org/wal.html) helps avoid "database locked" errors
 		// on Android (and, on iOS, seems to match the behavior of react-native-sqlite-storage
 		// before migrating to expo-sqlite):
 		await database.execAsync('PRAGMA journal_mode=WAL;');
+		// First launch on a fresh file can be slow (HarmonyOS): keep the split
+		// visible so the two halves can be told apart in the startup timings.
+		if (isHarmony()) {
+			logger.info(`database open: openDatabaseAsync ${openDone - openStart}ms, journal_mode=WAL ${Date.now() - openDone}ms`);
+		}
 		this.db_ = database;
 	}
 
@@ -83,6 +93,13 @@ export default class DatabaseDriverReactNative implements DatabaseDriver {
 	public loadExtension(path: string) {
 		// Extensions need to be enabled via options when opening the database
 		throw new Error(`No extension support for ${path} in expo-sqlite`);
+	}
+
+	// Runs several parameterless statements in a single call. On HarmonyOS each
+	// call crosses the JS/native boundary and goes through the relational store,
+	// so batching them makes the first-start migrations far faster.
+	public async execMultiple(sql: string) {
+		await this.db_.execAsync(sql);
 	}
 
 	public async exec(sql: string, params: SqlSelectParams = []) {

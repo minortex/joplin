@@ -226,11 +226,35 @@ export default class Database {
 		try {
 			await this.exec('BEGIN TRANSACTION');
 
+			// Statements without parameters can be sent in batches when the driver
+			// supports it, which makes a big difference on platforms where each
+			// call is expensive (for example HarmonyOS, where it crosses the JS to
+			// native boundary). Order is preserved and everything still runs inside
+			// the transaction.
+			const batchSize = this.driver().execMultiple ? 100 : 1;
+			let batch: string[] = [];
+			const flushBatch = async () => {
+				if (!batch.length) return;
+				if (this.driver().execMultiple) {
+					await this.driver().execMultiple(batch.join(';\n'));
+				} else {
+					for (const sql of batch) await this.exec(sql);
+				}
+				batch = [];
+			};
+
 			for (let i = 0; i < queries.length; i++) {
 				const query = this.wrapQuery(queries[i]);
-				await this.exec(query.sql, query.params);
+				if (query.params && query.params.length) {
+					await flushBatch();
+					await this.exec(query.sql, query.params);
+				} else {
+					batch.push(query.sql);
+					if (batch.length >= batchSize) await flushBatch();
+				}
 			}
 
+			await flushBatch();
 			await this.exec('COMMIT');
 		} catch (error) {
 			await this.exec('ROLLBACK');

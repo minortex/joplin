@@ -19,7 +19,7 @@ import { _, setLocale } from '@joplin/lib/locale';
 import SyncTargetJoplinServer from '@joplin/lib/SyncTargetJoplinServer';
 import SyncTargetJoplinCloud from '@joplin/lib/SyncTargetJoplinCloud';
 import SyncTargetOneDrive from '@joplin/lib/SyncTargetOneDrive';
-import { Keyboard, BackHandler, Animated, StatusBar, Platform, Dimensions } from 'react-native';
+import { Keyboard, BackHandler, Animated, StatusBar, Dimensions } from 'react-native';
 import { AppState as RNAppState, EmitterSubscription, View, Text, Linking, NativeEventSubscription, Appearance, ActivityIndicator } from 'react-native';
 import getResponsiveValue from './components/getResponsiveValue';
 import NetInfo, { NetInfoSubscription } from './utils/netinfo';
@@ -742,14 +742,13 @@ class AppComponent extends React.Component<AppComponentProps, AppComponentState>
 				return <Text>Startup error.</Text>;
 			}
 
-			// Loading can take a particularly long time for the first time on web -- show progress.
-			if (Platform.OS === 'web') {
-				return <View style={{ marginLeft: 'auto', marginRight: 'auto', paddingTop: 20 }}>
-					<ActivityIndicator accessibilityLabel={_('Loading...')} />
-				</View>;
-			} else {
-				return null;
-			}
+			// Loading can take a particularly long time the first time the app is
+			// started, because the database has to be created -- show progress
+			// instead of an empty screen.
+			const loadingTheme: Theme = themeStyle(this.props.themeId);
+			return <View style={{ flex: 1, backgroundColor: loadingTheme.backgroundColor, alignItems: 'center', justifyContent: 'center' }}>
+				<ActivityIndicator accessibilityLabel={_('Loading...')} color={loadingTheme.colorFaded} />
+			</View>;
 		}
 		const theme: Theme = themeStyle(this.props.themeId);
 
