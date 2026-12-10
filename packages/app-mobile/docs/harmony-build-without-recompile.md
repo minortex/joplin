@@ -1,24 +1,42 @@
 # HarmonyOS 构建指南：非必要不重编
 
-## 一分钟决策小抄
-- **只改 JS/TS** → Metro 热更新，**不编译**。
-- **只改资源/图标/图片/字体** → `prebuild` + 增量 `build`，**不重编 cpp**。
+## 0. 决策路由（先看这个）
+按"我改了什么"直接查表，**不要为了看一眼界面就出包**。
+
+| 我改的是 | 走哪条路 | 一轮耗时 | 产物 |
+|---|---|---|---|
+| 界面 / 文案 / 交互 / 样式 / 任何 `.ts` `.tsx` `.js` | **dev + Metro 热更新**（`yarn start:harmony`） | **秒级~十几秒** | 无 |
+| 同上，但要在 release 包里验收 | `scripts/build-harmony.sh`（同目标） | 1~2 min | HAP |
+| `harmony-plugins/**` 里的 `.ets`（如 TurboModule） | **必须 `prebuild` + 出包** | 2~7 min | HAP |
+| cpp / `.so`（改动 native 源码） | 只增量重编该 native 库 | 数分钟 | HAP |
+| 图标 / 字体 / 图片 / 启动页资源 | `scripts/build-harmony.sh`（自动 prebuild） | 1~2 min | HAP |
+| 只改签名配置 | `hap-sign-tool sign-app` 重签已有包 | 数秒 | 重签的包 |
+| 出上架 `.app` | `scripts/build-harmony.sh --artifact app` | 1~2 min（换目标 +~4 min） | `.app` |
+
+### 两个别搞反的坑
+1. **只为看 UI 效果就 `build-harmony.sh`**：一次 1~7 分钟，纯浪费。改 JS 时设备上 Metro 连着，
+   保存就生效；只有"要在 release 里验收/出包"才值得编译。
+2. **改 `.ets` 却指望热更新能看到效果**：`harmony-plugins/**/*.ets` 是 `prebuild` 时才被拷进
+   `harmony/entry/src/main/ets/joplin/`（TurboModule 等）的，Metro 完全不覆盖这一层，
+   必须 prebuild + 出包 + 重装。
+
+> 一句话：**JS 改动 → Metro；原生层（`.ets`/cpp/`.so`/权限/图标）改动 → 出包。**
+
+## 1. 核心原则：让改动只触达它该触达的层
+按"改动影响面"选最小动作，绝不用 `--sync` 或清缓存来"图省事"，那才是全量冷编译的元凶。
+
+### 其它速查（按层）
 - **只换预编译 `.so`**（如补丁版 `libexpo_sqlite.so`）→ 放回对应 har 的 `libs/<abi>/` 重打包，**连编都不用**。
-- **改 cpp 源码** → **只增量重编那个库**（不是全量）。
-- **只改签名配置** → 单独 `sign-app`，**不重编**。
 - **报“漂移”(drift)** → 先 `prebuild` 对齐清单，再增量 `build`；**万不得已**才 `--sync`。
 - **构建期别开模拟器**（内存会互相踢），先编后开。
 - **出包/换目标** → `scripts/build-harmony.sh`（见 §6）：自动跳过无变化的 prebuild，别自己手敲 `prebuild`。
-
-## 1. 核心原则：让改动只触达它该触达的层
-按“改动影响面”选最小动作，绝不用 `--sync` 或清缓存来“图省事”，那才是全量冷编译的元凶。
 
 ## 2. 分场景操作
 ### 2.1 纯 JS/TS（最常见）
 - 起 Metro：`expo-harmony start`（或 `yarn start:harmony`）。
 - 设备连上后保存即热更新；跑在模拟器上复用已有 Metro：`expo-harmony run --no-bundler`。
 - **不产出安装包、不重编原生**。
-- 若要出 release 包：JS 会打成 Hermes 字节码，**只重打 JS bundle**，不碰 cpp/原生库，且有缓存、很快。
+- 若要出 release 包：JS 会打成 Hermes 字节码，**只重打 JS bundle**，不碰 cpp/原生库；同目标下命中缓存（1~2 min），**换目标或改 app 配置会重导一次（~4 min）**。
 
 ### 2.2 资源/图标/字体
 - `expo-harmony prebuild`（重新生成资源，含分层图标插件生效）。
