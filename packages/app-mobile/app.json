@@ -23,7 +23,8 @@
         }
       }
     ],
-    "@expo-harmony/prebuild-config"
+    "@expo-harmony/prebuild-config",
+    "./harmony-plugins/withJoplinHarmonyThemeStartWindow"
   ],
   "harmony": {
     "bundleName": "org.eu.texsd.joplin",
