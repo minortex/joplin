@@ -14,7 +14,13 @@ const envScript = path.join(__dirname, 'harmony-env.sh');
 const cltDir = process.env.HARMONY_CLT || path.resolve(repoDir, '../clt26/command-line-tools');
 
 const HARMONY_ENV = { ...process.env, JOPLIN_HARMONY_ENV: envScript };
-const BUNDLE_NAME = JSON.parse(fs.readFileSync(path.join(appDir, 'app.json'), 'utf8')).harmony?.bundleName;
+// Resolve the bundle name through the dynamic config so the scripts follow
+// JOPLIN_HARMONY_TARGET (a side-by-side test build has its own bundle name).
+const resolveAppConfig = require(path.join(appDir, 'app.config.js'));
+const appConfig = typeof resolveAppConfig === 'function'
+	? resolveAppConfig({ config: JSON.parse(fs.readFileSync(path.join(appDir, 'app.json'), 'utf8')) })
+	: resolveAppConfig;
+const BUNDLE_NAME = appConfig.harmony?.bundleName;
 const ABILITY_NAME = 'EntryAbility';
 const UNSIGNED_HAP = path.join(appDir, 'harmony/entry/build/default/outputs/default/entry-default-unsigned.hap');
 const SIGNED_HAP = path.join(appDir, 'harmony/entry/build/default/outputs/default/entry-default-signed.hap');

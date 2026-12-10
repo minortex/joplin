@@ -8,6 +8,7 @@
 - **只改签名配置** → 单独 `sign-app`，**不重编**。
 - **报“漂移”(drift)** → 先 `prebuild` 对齐清单，再增量 `build`；**万不得已**才 `--sync`。
 - **构建期别开模拟器**（内存会互相踢），先编后开。
+- **出包/换目标** → `scripts/build-harmony.sh`（见 §6）：自动跳过无变化的 prebuild，别自己手敲 `prebuild`。
 
 ## 1. 核心原则：让改动只触达它该触达的层
 按“改动影响面”选最小动作，绝不用 `--sync` 或清缓存来“图省事”，那才是全量冷编译的元凶。
@@ -51,18 +52,80 @@
 - 模拟器复起：`o2ctl services restart harmony-emulator`，就绪后 `hdc install` + 启动。
 - 只想看效果：优先 dev + Metro，别走 release 冷编译。
 
-## 6. 一条流水线速查（本仓库）
+## 6. 构建多个目标（共存安装）
+
+`scripts/build-harmony.sh` 是唯一入口，`build-harmony-release.sh` 只是它的
+`--target release` 包装。目标（target）定义在 `signing/targets.json5`
+（模板见 `signing/targets.example.json5`，本文件不入库）：
+
+```json5
+{
+  targets: {
+    release: { bundleName: 'org.eu.example.joplin',      label: 'Joplite',      signingConfig: 'signing/joplin-release.json5' },
+    test:    { bundleName: 'org.eu.example.joplin.test', label: 'Joplite Test', signingConfig: 'signing/joplin-test.json5' },
+  },
+}
+```
+
+- 目标通过 `app.config.js` 生效（`JOPLIN_HARMONY_TARGET` 环境变量），
+  **不会**改动 `app.json`，因此切换目标不会弄脏工作区；
+- 不同 `bundleName` 的包可以**同时安装**（共存测试）；
+- 用调试证书签名的目标只能装到 Profile 里登记的设备上。
+
+签名配置和 keystore **都不入库**（`signing/*.json5`、`*.p12`、`*.key.pem` 已
+被 `.gitignore` 忽略，模板是 `signing/targets.example.json5` 和
+`signing/joplin-test.example.json5`）。新克隆的仓库要出包时先：
+
+```bash
+cp signing/targets.example.json5  signing/targets.json5
+cp signing/joplin-test.example.json5 signing/joplin-test.json5   # 填密码
+```
+
+```bash
+# 生产包（HAP，调试签名走 signing/joplin-release.json5）
+scripts/build-harmony.sh
+
+# 上架用的 .app
+scripts/build-harmony.sh --artifact app
+
+# 共存测试包：改 bundleName + 调试证书，装完直接启动
+scripts/build-harmony.sh --target test --install
+
+# 只看解析结果（不发构建）
+scripts/build-harmony.sh --target test --dry-run
+```
+
+### 增量是默认行为
+- **prebuild 会跳过**：把"目标元数据 + app.json + app.config.js + harmony-plugins"
+  算成签名存到 `.expo/harmony/build-target.json`，签名和 `harmony/AppScope/app.json5`
+  里的 bundleName 都对得上就不跑 prebuild（`--prebuild` 可强制）；
+- hvigor 永远走普通（带缓存）模式：**不 `--sync`、不清缓存**；
+- 切换目标后第一次会重新导出 Hermes 字节码（约 4 分钟，因为 fingerprint 变了），
+  之后同目标重建约 1~2 分钟；原生 cpp 不会因此重编。
+
+### 实测耗时（POC 机）
+| 场景 | 耗时 |
+|---|---|
+| `--target test` 首次（prebuild + 签名 + 安装） | 83 s |
+| `--target test` 再来一次（prebuild 跳过） | 65 s |
+| 切到 `--artifact app`（Hermes 重导出） | 6 m 57 s |
+| 同一目标再跑 `--artifact app` | 1 m 55 s |
+
+**已知限制**：只要换了 `bundleName`/版本等 app 配置，Expo 的 fingerprint 就变，
+Hermes 字节码必须重导出一次（约 4 分钟），这是"不同 bundleName 共用同一套缓存"
+的固有限制，脚本没有绕过它。想要极快迭代就用 dev + Metro（§2.1），不要反复切目标出包。
+
+## 7. 一条流水线速查（本仓库）
 ```
 # 只改 JS
-expo-harmony start            # 热更新
+expo-harmony start                      # 热更新
 
-# 改资源/图标（增量出包）
-expo-harmony prebuild
-expo-harmony build --variant release     # 不加 --sync
+# 出包（增量，自动判断要不要 prebuild）
+scripts/build-harmony.sh                # HAP
+scripts/build-harmony.sh --artifact app # 可上架 .app
 
-# 出可上架 .app
-( cd harmony && hvigorw --mode project -p product=default -p buildMode=release --no-daemon assembleApp )
-# 再 hap-sign-tool sign-app 签 .app
+# 共存测试版
+scripts/build-harmony.sh --target test --install
 
 # 仅换 .so：覆盖 oh_modules/<har>/libs/<abi>/ 后增量 build，不重编
 ```

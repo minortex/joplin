@@ -1,0 +1,19 @@
+// Copy to signing/joplin-test.json5 (kept out of git: it references a keystore
+// and carries its passwords) and adjust. It is the signing config used by the
+// side-by-side test target, i.e. the debug certificate + debug Profile.
+{
+  name: 'default',
+  type: 'HarmonyOS',
+  material: {
+    // Development certificate chain: leaf -> Developer Relations CA -> root.
+    certpath: 'joplin-debug.cer',
+    // Debug keystore (joplin-debug.p12) and its password.
+    storeFile: 'joplin-debug.p12',
+    storePassword: '<keystore password>',
+    keyAlias: 'my_harmony_key',
+    keyPassword: '<key password>',
+    // Debug Profile bound to the test bundle name and the registered devices.
+    profile: 'joplin-test.p7b',
+    signAlg: 'SHA256withECDSA',
+  },
+}

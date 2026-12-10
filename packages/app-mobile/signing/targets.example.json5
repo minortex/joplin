@@ -1,0 +1,29 @@
+// Copy this file to signing/targets.json5 and adjust it.
+//
+// Each target is a variant of the app that can be installed next to the others.
+// scripts/build-harmony.sh --target <name> applies it through app.config.js, so
+// app.json stays untouched. Everything except bundleName is optional; the rest
+// falls back to app.json, or to `signing/<target>.json5` for the signing config.
+{
+  targets: {
+    // Production build, published to AppGallery.
+    release: {
+      bundleName: 'org.eu.example.joplin',
+      label: 'Joplite',
+      versionCode: 1,
+      versionName: '3.8.0',
+      signingConfig: 'signing/joplin-release.json5',
+      buildMode: 'release',
+    },
+
+    // Side-by-side test build: different bundle name, so it installs alongside
+    // the production app, and it is signed with the debug certificate (only
+    // installable on the devices registered in its Profile).
+    test: {
+      bundleName: 'org.eu.example.joplin.test',
+      label: 'Joplite Test',
+      signingConfig: 'signing/joplin-debug.json5',
+      buildMode: 'release',
+    },
+  },
+}

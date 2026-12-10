@@ -2438,7 +2438,12 @@ packages/whisper-voice-typing/src/index.js
 packages/whisper-voice-typing/src/specs/Whisper.nitro.js
 # AUTO-GENERATED - EXCLUDED TYPESCRIPT BUILD
 
-# HarmonyOS release signing secrets (do not commit)
+# HarmonyOS signing secrets (do not commit): keystores, private keys and the
+# signing configs, which reference them and carry their passwords.
 packages/app-mobile/signing/*.p12
 packages/app-mobile/signing/*.key.pem
-packages/app-mobile/signing/joplin-release.json5
+packages/app-mobile/signing/*.json5
+# ... except the documented templates:
+!packages/app-mobile/signing/*.example.json5
+# Build artifacts produced by scripts/build-harmony.sh
+packages/app-mobile/.harmony-output/
