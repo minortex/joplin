@@ -17,12 +17,17 @@
  */
 import { UITurboModule } from '@rnoh/react-native-openharmony';
 import http from '@ohos.net.http';
+import fs from '@ohos.file.fs';
 
 interface WebDavRequest {
 	method: string;
 	url: string;
 	headers?: Record<string, string>;
 	body?: string;
+	// When set, the request payload is read from this local file and sent as raw
+	// bytes. This avoids encoding the file as base64 on the JS side, which would
+	// inflate it by ~33% and require an extra encode/decode round trip.
+	filePath?: string;
 }
 
 interface WebDavResponse {
@@ -38,11 +43,25 @@ export class JoplinWebDavTurboModule extends UITurboModule {
 		const client = http.createHttp();
 		try {
 			const requestHeaders: Record<string, string> = request.headers ?? {};
+			let extraData: string | ArrayBuffer | undefined = undefined;
+			if (request.filePath) {
+				const stat = fs.statSync(request.filePath);
+				const buffer = new ArrayBuffer(stat.size);
+				const file = fs.openSync(request.filePath, fs.OpenMode.READ_ONLY);
+				try {
+					fs.readSync(file.fd, buffer);
+				} finally {
+					fs.closeSync(file);
+				}
+				extraData = buffer;
+			} else {
+				extraData = request.body ?? undefined;
+			}
 			const options: http.HttpRequestOptions = {
 				method: http.RequestMethod.POST,
 				customMethod: request.method,
 				header: requestHeaders,
-				extraData: request.body ?? undefined,
+				extraData: extraData,
 				readTimeout: 120000,
 				connectTimeout: 120000,
 			};

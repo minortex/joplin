@@ -17,7 +17,7 @@ import { FetchOptions } from '@joplin/lib/shim';
 const getRNFetchBlob = (): typeof import('rn-fetch-blob').default => require('rn-fetch-blob').default;
 
 interface JoplinWebDavModule {
-	request(request: { method: string; url: string; headers: Record<string, string>; body: string }): Promise<string>;
+	request(request: { method: string; url: string; headers: Record<string, string>; body: string; filePath?: string }): Promise<string>;
 }
 
 const getJoplinWebDav = (): JoplinWebDavModule => {
@@ -28,10 +28,15 @@ const getJoplinWebDav = (): JoplinWebDavModule => {
 // networking layer, so on HarmonyOS they're sent through the JoplinWebDav
 // TurboModule. Returns a fetch Response-like object.
 const harmonyWebDavRequest = async (url: string, options: FetchOptions) => {
+	const headers: Record<string, string> = { ...(options.headers ?? {}) };
+	for (const key of Object.keys(headers)) {
+		// HarmonyOS rejects a caller-supplied Content-Length.
+		if (key.toLowerCase() === 'content-length') delete headers[key];
+	}
 	const response = JSON.parse(await getJoplinWebDav().request({
 		method: options.method ?? 'GET',
 		url,
-		headers: options.headers ?? {},
+		headers,
 		body: options.body ?? '',
 	})) as { status: number; headers: Record<string, string>; body: string };
 
@@ -45,43 +50,19 @@ const harmonyWebDavRequest = async (url: string, options: FetchOptions) => {
 	} as unknown as Response;
 };
 
-type BinaryResponse = {
-	status: number;
-	headers: Record<string, string>;
-	data: ArrayBuffer | Buffer;
-};
-
-// rn-fetch-blob has no HarmonyOS (RNOH) implementation, so blob/binary
-// transfers go through React Native's XMLHttpRequest instead. RNOH's network
-// layer only accepts string or ArrayBuffer request bodies (no {uri} streaming),
-// so file uploads are read into memory and sent as an ArrayBuffer.
-const harmonyHttpRequest = (
-	method: string, url: string, headers: Record<string, string>, body: ArrayBuffer|null, responseType: 'arraybuffer'|'text',
-): Promise<BinaryResponse> => {
-	return new Promise((resolve, reject) => {
-		const xhr = new XMLHttpRequest();
-		xhr.open(method, url, true);
-		xhr.responseType = responseType;
-		for (const [key, value] of Object.entries(headers)) {
-			xhr.setRequestHeader(key, value);
-		}
-		xhr.onload = () => {
-			const responseHeaders: Record<string, string> = {};
-			for (const line of (xhr.getAllResponseHeaders() || '').trim().split(/[\r\n]+/)) {
-				const separator = line.indexOf(':');
-				if (separator < 0) continue;
-				responseHeaders[line.substring(0, separator).trim().toLowerCase()] = line.substring(separator + 1).trim();
-			}
-			resolve({
-				status: xhr.status,
-				headers: responseHeaders,
-				data: responseType === 'arraybuffer' ? xhr.response as ArrayBuffer : Buffer.from(xhr.responseText ?? '', 'utf8'),
-			});
-		};
-		xhr.onerror = () => reject(new Error(`Network request failed: ${method} ${url}`));
-		xhr.ontimeout = () => reject(new Error(`Network request timed out: ${method} ${url}`));
-		xhr.send(body ?? null);
-	});
+// Expo's fetch returns a standard Response, whose headers object only exposes
+// forEach(). Convert it to a plain map for the callers that expect one.
+const responseHeadersToRecord = (headers: unknown): Record<string, string> => {
+	const out: Record<string, string> = {};
+	const target = headers as { forEach?: (callback: (value: string, key: string)=> void)=> void } | null;
+	if (target && typeof target.forEach === 'function') {
+		// Headers is not an array, it only exposes forEach().
+		// eslint-disable-next-line github/array-foreach
+		target.forEach((value: string, key: string) => {
+			out[key.toLowerCase()] = value;
+		});
+	}
+	return out;
 };
 
 export default function shimInit() {
@@ -192,14 +173,17 @@ export default function shimInit() {
 		delete options.overwrite;
 
 		if (isHarmony()) {
-			const response = await harmonyHttpRequest(method, url, headers, null, 'arraybuffer');
-			const data = Buffer.isBuffer(response.data) ? response.data : Buffer.from(new Uint8Array(response.data));
+			// Downloads go through the Expo fetch implementation too (same reason
+			// as uploads): it hands back the raw bytes, which are then written to
+			// the local file as base64.
+			const response = await shim.fetch(url, { method, headers } as FetchOptions);
+			const data = Buffer.from(await response.arrayBuffer());
 			await shim.fsDriver().writeFile(localFilePath, data.toString('base64'), 'base64');
 			return {
 				ok: response.status < 400,
 				path: localFilePath,
 				status: response.status,
-				headers: response.headers,
+				headers: responseHeadersToRecord(response.headers),
 				text: () => '',
 				json: () => {},
 			};
@@ -247,17 +231,51 @@ export default function shimInit() {
 		if (isHarmony()) {
 			// Content-Type defaults to the file type; WebDAV only cares about the bytes.
 			if (!headers['Content-Type']) headers['Content-Type'] = 'application/octet-stream';
-			const content = Buffer.from(await shim.fsDriver().readFile(options.path, 'base64'), 'base64');
-			const body = content.buffer.slice(content.byteOffset, content.byteOffset + content.byteLength);
-			const response = await harmonyHttpRequest(method, url, headers, body, 'text');
-			const responseText = (Buffer.isBuffer(response.data) ? response.data : Buffer.from(new Uint8Array(response.data))).toString('utf8');
+			// Preferably the file is streamed straight from disk by the native side,
+			// so its bytes never pass through JS (no base64 encoding, no 33% size
+			// inflation, no extra copy). If that fails for any reason, fall back to
+			// handing a `Uint8Array` to the Expo fetch implementation.
+			const cleanHeaders = (): Record<string, string> => {
+				const out: Record<string, string> = {};
+				for (const [key, value] of Object.entries(headers as Record<string, string>)) {
+					if (key.toLowerCase() !== 'content-length') out[key] = value;
+				}
+				return out;
+			};
+			try {
+				const nativeResponse = JSON.parse(await getJoplinWebDav().request({
+					method,
+					url,
+					headers: cleanHeaders(),
+					body: '',
+					filePath: options.path,
+				})) as { status: number; headers: Record<string, string>; body: string };
+				return {
+					ok: nativeResponse.status < 400,
+					data: nativeResponse.body,
+					text: () => nativeResponse.body,
+					json: () => JSON.parse(nativeResponse.body),
+					status: nativeResponse.status,
+					headers: nativeResponse.headers,
+				};
+			} catch (nativeError) {
+				// eslint-disable-next-line no-console
+				console.warn('uploadBlob: native file upload failed, falling back to in-memory upload', nativeError);
+			}
+			const base64 = await shim.fsDriver().readFile(options.path, 'base64');
+			const bytes = new Uint8Array(Buffer.from(base64, 'base64'));
+			// Expo fetch accepts binary bodies at runtime, but the shared
+			// FetchOptions type only models string bodies.
+			const fetchOptions = { method, headers, body: bytes } as unknown as FetchOptions;
+			const response = await shim.fetch(url, fetchOptions);
+			const responseText = await response.text();
 			return {
 				ok: response.status < 400,
 				data: responseText,
 				text: () => responseText,
 				json: () => JSON.parse(responseText),
 				status: response.status,
-				headers: response.headers,
+				headers: responseHeadersToRecord(response.headers),
 			};
 		}
 
@@ -333,7 +351,19 @@ export default function shimInit() {
 			if (['PROPFIND', 'MKCOL', 'MOVE'].includes(method)) {
 				return harmonyWebDavRequest(url, options as FetchOptions);
 			}
-			return rnFetch(url, options as FetchOptions);
+			// HarmonyOS rejects a caller-supplied `Content-Length` header with a
+			// 401 "Parameter error" before the request leaves the device (the
+			// length is derived from the body by the network stack). Joplin sets
+			// it explicitly for WebDAV PUTs, so drop it here.
+			const sanitizedOptions: FetchOptions = { ...(options as FetchOptions) };
+			if (sanitizedOptions.headers) {
+				const headers = { ...sanitizedOptions.headers } as Record<string, string>;
+				for (const key of Object.keys(headers)) {
+					if (key.toLowerCase() === 'content-length') delete headers[key];
+				}
+				sanitizedOptions.headers = headers;
+			}
+			return rnFetch(url, sanitizedOptions);
 		};
 	}
 }
