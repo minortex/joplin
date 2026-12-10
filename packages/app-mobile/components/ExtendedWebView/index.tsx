@@ -136,6 +136,12 @@ const ExtendedWebView = (props: Props, ref: Ref<WebViewControl>) => {
 			mixedContentMode={props.mixedContentMode}
 			allowFileAccess={true}
 			allowFileAccessFromFileURLs={props.allowFileAccessFromJs}
+			// HarmonyOS maps this to WebviewController.setAudioMuted(!value), and
+			// its default (false) mutes the WebView: audio attachments then decode
+			// (the player shows their duration) but stay silent. Set it so media
+			// in notes can be heard, and so that audio still plays on iOS when the
+			// hardware silent switch is on.
+			ignoreSilentHardwareSwitch={true}
 			webviewDebuggingEnabled={allowWebviewDebugging}
 			injectedJavaScript={injectedJavaScript}
 			onMessage={props.onMessage}
