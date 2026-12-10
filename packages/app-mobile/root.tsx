@@ -744,8 +744,10 @@ class AppComponent extends React.Component<AppComponentProps, AppComponentState>
 
 			// Loading can take a particularly long time the first time the app is
 			// started, because the database has to be created -- show progress
-			// instead of an empty screen.
-			const loadingTheme: Theme = themeStyle(this.props.themeId);
+			// instead of an empty screen. The user's theme is only known once the
+			// settings are loaded, so follow the system colour scheme for now.
+			const loadingThemeId = Appearance.getColorScheme() === 'dark' ? Setting.THEME_DARK : Setting.THEME_LIGHT;
+			const loadingTheme: Theme = themeStyle(loadingThemeId);
 			return <View style={{ flex: 1, backgroundColor: loadingTheme.backgroundColor, alignItems: 'center', justifyContent: 'center' }}>
 				<ActivityIndicator accessibilityLabel={_('Loading...')} color={loadingTheme.colorFaded} />
 			</View>;
